@@ -38,12 +38,62 @@ function gender() {
 }
 const vis = a => (a || []).filter(x => P[x]);
 
+
+// ---------- relationships, worked out from whoever is viewing ----------
+let G = {}, VIEW = null, upCache = null, relCache = {};
+function ups(id) { // id -> {ancestorId: generations up}
+  const d = { [id]: 0 }, q = [id];
+  while (q.length) { const x = q.shift(); for (const p of vis(P[x]?.par)) if (!(p in d)) { d[p] = d[x] + 1; q.push(p); } }
+  return d;
+}
+const gw = (id, m, f, n) => G[id] === 'M' ? m : G[id] === 'F' ? f : n;
+const times = n => n === 1 ? 'Great-' : `${n}× great-`;
+const ord = n => n + (['th','st','nd','rd'][((n % 100) - 20) % 10] || ['th','st','nd','rd'][n % 100] || 'th');
+const removed = n => n === 0 ? '' : n === 1 ? ', once removed' : n === 2 ? ', twice removed' : `, ${n}× removed`;
+function blood(id) {
+  if (!upCache) upCache = ups(VIEW);
+  const a = upCache, b = ups(id); let best = null;
+  for (const k in b) if (k in a) { const s = a[k] + b[k]; if (!best || s < best[0]) best = [s, a[k], b[k]]; }
+  if (!best) return null;
+  const [, d1, d2] = best;
+  if (d1 === 0 && d2 === 0) return 'You';
+  if (d1 === 0) return d2 === 1 ? gw(id, 'Son', 'Daughter', 'Child') : (d2 === 2 ? '' : d2 === 3 ? 'Great-' : times(d2 - 2)) + gw(id, 'grandson', 'granddaughter', 'grandchild').replace(/^g/, d2 === 2 ? 'G' : 'g');
+  if (d2 === 0) return d1 === 1 ? gw(id, 'Father', 'Mother', 'Parent') : (d1 === 2 ? '' : d1 === 3 ? 'Great-' : times(d1 - 2)) + gw(id, 'grandfather', 'grandmother', 'grandparent').replace(/^g/, d1 === 2 ? 'G' : 'g');
+  if (d1 === 1 && d2 === 1) return gw(id, 'Brother', 'Sister', 'Sibling');
+  if (d2 === 1) return (d1 === 2 ? '' : d1 === 3 ? 'Great-' : times(d1 - 2)) + gw(id, 'uncle', 'aunt', 'uncle or aunt').replace(/^u|^a/, c => d1 === 2 ? c.toUpperCase() : c);
+  if (d1 === 1) return (d2 === 2 ? '' : d2 === 3 ? 'Great-' : times(d2 - 2)) + gw(id, 'nephew', 'niece', 'nephew or niece').replace(/^n/, c => d2 === 2 ? 'N' : c);
+  const c = Math.min(d1, d2) - 1;
+  return `${ord(c)} cousin${removed(Math.abs(d1 - d2))}`;
+}
+function relOf(id) {
+  if (!VIEW || VIEW === JASON) return P[id]?.rel || '';
+  if (id in relCache) return relCache[id];
+  let r = blood(id);
+  if (!r) {
+    const sp = vis(P[VIEW].sp)[0];
+    if (sp === id) r = gw(id, 'Husband', 'Wife', 'Spouse');
+    else {
+      const low = b => b.charAt(0).toLowerCase() + b.slice(1);
+      for (const s of vis(P[id].sp)) { const b = blood(s); if (!b || b === 'You') continue;
+        if (/^(Brother|Sister|Sibling)$/.test(b)) r = gw(id, 'Brother-in-law', 'Sister-in-law', 'Sibling-in-law');
+        else if (/^(Son|Daughter|Child)$/.test(b)) r = gw(id, 'Son-in-law', 'Daughter-in-law', 'Child-in-law');
+        else if (/(uncle|aunt)/i.test(b)) r = b.replace(/uncle or aunt|uncle|aunt/i, w => { const t = gw(id, 'uncle', 'aunt', 'uncle or aunt'); return w[0] === w[0].toUpperCase() ? t[0].toUpperCase() + t.slice(1) : t; }) + ' by marriage';
+        else r = `Married to your ${low(b)}`;
+        break; }
+      if (!r && sp) { const save = [VIEW, upCache]; VIEW = sp; upCache = null; const b = blood(id); [VIEW, upCache] = save;
+        if (b) r = /^(Father|Mother|Parent)$/.test(b) ? b + '-in-law' : /^(Brother|Sister|Sibling)$/.test(b) ? b + '-in-law' : `${first(P[sp])}’s ${low(b)}`; }
+    }
+  }
+  return relCache[id] = r || 'Relative by marriage';
+}
+
 // ---------- tree ----------
 const card = d => { const p = P[d.data.id]; if (!p) return '';
-  return `<div class="card-inner"><div class="tc ${esc(p.color || '')} ${p.hollow ? 'hollow' : ''}">${p.mil?.length ? '<span class="st" title="Military service">★</span>' : ''}${d.is_ancestry && d.depth >= anc && vis(p.par).length ? '<span class="more">▲ more</span>' : ''}<b>${esc(p.name)}</b><div class="y">${esc(yrs(p))}</div><div class="r">${esc(p.rel || '')}</div></div></div>`; };
+  return `<div class="card-inner"><div class="tc ${esc(p.color || '')} ${p.hollow ? 'hollow' : ''}">${p.mil?.length ? '<span class="st" title="Military service">★</span>' : ''}${d.is_ancestry && d.depth >= anc && vis(p.par).length ? '<span class="more">▲ more</span>' : ''}<b>${esc(p.name)}</b><div class="y">${esc(yrs(p))}</div><div class="r">${esc(relOf(d.data.id))}</div></div></div>`; };
 
 function buildTree(main) {
-  const g = gender();
+  const g = gender(); G = g;
+  VIEW = (me?.person_id && P[me.person_id]) ? me.person_id : (P[JASON] ? JASON : null); upCache = null; relCache = {};
   const data = ids.map(id => ({ id, data: { gender: g[id] }, rels: { parents: vis(P[id].par), spouses: vis(P[id].sp), children: vis(P[id].kids) } }));
   $('#FamilyChart').innerHTML = '';
   chart = f3.createChart('#FamilyChart', data).setTransitionTime(800).setCardXSpacing(240).setCardYSpacing(140)
@@ -69,7 +119,7 @@ async function show(id, open) {
   const par = vis(p.par), sp = vis(p.sp), kids = vis(p.kids);
   const sib = [...new Set(par.flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x]);
   const src = (p.links || []).map(l => { let h = ''; try { h = new URL(l.u).hostname.replace('www.', ''); } catch (e) {} return `<a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><small>${esc(h)} ↗</small></a>`; }).join('') || '<p style="color:var(--mute)">No sources linked yet.</p>';
-  $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(p.rel || '')}${id !== JASON ? ' · to Jason' : ''}</div></div>
+  $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(relOf(id))}${id === VIEW ? '' : VIEW === JASON ? ' · to Jason' : ' · to you'}</div></div>
    <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? '<span class="chip">Probable link</span>' : ''}</div>
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
@@ -129,7 +179,7 @@ async function lists(tab) {
   } else {
     const L = tab === 'notable' ? ids.filter(i => P[i].color === 'purple') : tab === 'vets' ? ids.filter(i => P[i].mil?.length) : [...ids].sort((a, b) => P[a].name.localeCompare(P[b].name));
     $('#sh').innerHTML = head(tab, `${L.length} people · tap one to see them in the tree`) +
-      `<div class="rl">${L.map(x => `<button data-go="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(P[x].rel || '')}</small></button>`).join('')}</div>`;
+      `<div class="rl">${L.map(x => `<button data-go="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(relOf(x))}</small></button>`).join('')}</div>`;
   }
   $('#sheet').scrollTop = 0; $('#sheet').classList.add('open');
 }
@@ -255,7 +305,7 @@ $('#fit').onclick = () => chart.updateTree({ tree_position: 'fit' });
 const q = $('#q'), hits = $('#hits');
 q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); if (t.length < 2) { hits.style.display = 'none'; return; }
   const r = ids.filter(i => P[i].name.toLowerCase().includes(t)).slice(0, 30);
-  hits.innerHTML = r.length ? r.map(i => `<button data-id="${esc(i)}">${esc(P[i].name)}<small>${esc(P[i].rel || '')} · ${esc(yrs(P[i]))}</small></button>`).join('') : '<button disabled>No one by that name yet</button>';
+  hits.innerHTML = r.length ? r.map(i => `<button data-id="${esc(i)}">${esc(P[i].name)}<small>${esc(relOf(i))} · ${esc(yrs(P[i]))}</small></button>`).join('') : '<button disabled>No one by that name yet</button>';
   hits.style.display = 'block'; });
 q.addEventListener('keydown', e => { if (e.key === 'Enter') hits.querySelector('[data-id]')?.click(); });
 hits.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; q.value = ''; hits.style.display = 'none'; q.blur(); go(b.dataset.id); });
