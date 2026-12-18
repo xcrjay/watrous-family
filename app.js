@@ -24,7 +24,7 @@ async function loadPeople() {
     if (data.length < 1000) break;
   }
   P = {}; all.forEach(p => P[p.id] = p); ids = Object.keys(P);
-  HOME = P[JASON] ? JASON : (ids.find(i => P[i].rel === 'Grandfather') || ids[0]);
+  HOME = (me?.person_id && P[me.person_id]) ? me.person_id : P[JASON] ? JASON : (ids.find(i => P[i].rel === 'Grandfather') || ids[0]);
 }
 
 function gender() {
@@ -142,10 +142,11 @@ async function refreshAuth() {
   const { data: { session } } = await sb.auth.getSession();
   user = session?.user || null; me = null;
   if (user) {
-    const { data } = await sb.from('members').select('email,name,role').eq('email', user.email.toLowerCase()).maybeSingle();
+    const { data } = await sb.from('members').select('email,name,role,person_id').eq('email', user.email.toLowerCase()).maybeSingle();
     me = data || null;
   }
   $('#authBtn').textContent = user ? (me?.role === 'admin' ? 'Family' : 'Sign out') : 'Sign in';
+  $('#meBtn').textContent = me?.person_id ? 'Me' : 'Home';
 }
 $('#authBtn').onclick = async () => {
   if (!user) { $('#fEmail').hidden = false; $('#fCode').hidden = true; $('#sMsg').textContent = ''; dSign.showModal(); return; }
@@ -211,19 +212,32 @@ $('#lbRemove').onclick = async () => {
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 // ---------- admin ----------
+const plabel = id => `${P[id].name} (${yrs(P[id]) || P[id].rel || id})`;
+let plistDone = false;
+const pidFrom = v => { v = (v || '').trim(); if (!v) return null; const hit = ids.find(i => plabel(i) === v) || ids.find(i => P[i].name.toLowerCase() === v.toLowerCase()); return hit || undefined; };
 async function openAdmin() {
   $('#aMsg').textContent = ''; $('#fAdd').reset();
+  if (!plistDone) { $('#plist').innerHTML = [...ids].sort((a, b) => P[a].name.localeCompare(P[b].name)).map(i => `<option value="${esc(plabel(i))}">`).join(''); plistDone = true; }
   const { data } = await sb.from('members').select('*').order('added_at');
-  $('#mList').innerHTML = (data || []).map(m => `<li><span><b>${esc(m.name || '')}</b><br><small style="color:var(--mute)">${esc(m.email)} · ${m.role === 'admin' ? 'Admin' : 'Family'}</small></span>${m.email !== user.email.toLowerCase() ? `<button class="act g" data-rm="${esc(m.email)}" style="margin:0">Remove</button>` : ''}</li>`).join('') +
+  $('#mList').innerHTML = (data || []).map(m => `<li><span><b>${esc(m.name || '')}</b><br><small style="color:var(--mute)">${esc(m.email)} · ${m.role === 'admin' ? 'Admin' : 'Family'}<br>${m.person_id && P[m.person_id] ? 'On the tree as ' + esc(P[m.person_id].name) : 'Not linked to the tree yet'}</small><br><input class="lnk" data-em="${esc(m.email)}" list="plist" placeholder="Link to a person…" style="margin-top:6px;width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></span>${m.email !== user.email.toLowerCase() ? `<button class="act g" data-rm="${esc(m.email)}" style="margin:0">Remove</button>` : ''}</li>`).join('') +
     `<li><span></span><button class="act g" id="signOut" style="margin:0">Sign out</button></li>`;
   $('#dAdmin').showModal();
 }
 $('#fAdd').onsubmit = async e => {
   e.preventDefault();
-  const { error } = await sb.from('members').insert({ email: $('#aEmail').value.trim().toLowerCase(), name: $('#aName').value.trim(), role: $('#aRole').value, added_by: user.email.toLowerCase() });
+  const pid = pidFrom($('#aPerson').value);
+  if (pid === undefined) { $('#aMsg').className = 'msg err'; $('#aMsg').textContent = 'Pick the person from the list as it appears, or leave it blank.'; return; }
+  const { error } = await sb.from('members').insert({ email: $('#aEmail').value.trim().toLowerCase(), name: $('#aName').value.trim(), role: $('#aRole').value, added_by: user.email.toLowerCase(), person_id: pid });
   if (error) { $('#aMsg').className = 'msg err'; $('#aMsg').textContent = /duplicate/.test(error.message) ? 'That email is already on the list.' : error.message; return; }
   await openAdmin(); $('#aMsg').className = 'msg'; $('#aMsg').textContent = 'Added. Send them the site link and tell them to sign in with that email.';
 };
+$('#mList').addEventListener('change', async e => {
+  const inp = e.target.closest('.lnk'); if (!inp) return;
+  const pid = pidFrom(inp.value); if (!pid) return;
+  await sb.from('members').update({ person_id: pid }).eq('email', inp.dataset.em);
+  if (inp.dataset.em === user.email.toLowerCase()) { me.person_id = pid; HOME = pid; }
+  openAdmin();
+});
 $('#mList').addEventListener('click', async e => {
   const b = e.target.closest('[data-rm]'); if (b) { await sb.from('members').delete().eq('email', b.dataset.rm); openAdmin(); return; }
   if (e.target.closest('#signOut')) { $('#dAdmin').close(); await sb.auth.signOut(); await restart(); }
