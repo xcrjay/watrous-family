@@ -1,0 +1,261 @@
+// Watrous family history: tree, person panel, sign-in and family editing.
+{
+const SB_URL = 'https://kaxqpfmlxapughvuldui.supabase.co';
+const SB_KEY = 'sb_publishable_MllZJl_rtRIpnBrF8ZMTdw__pz4GtRQ';
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const JASON = 'e102';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let P = {}, ids = [], HOME = '', chart = null, anc = 2, pro = 2, sel = '', browse = null;
+let me = null; // {email, name, role} when signed in as a family member
+let user = null; // supabase auth user
+const yrs = p => (p?.info || [])[0] || '';
+const first = p => p.name.replace(/^(Rev\.|Lt\. Col\.|Lt\.|Capt\.|Col\.|Dr\.|Sgt\.|Gen\.|Deacon|Ensign|Elder|Sir)\s+/, '').split(' ')[0];
+const when = t => new Date(t).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
+
+// ---------- data ----------
+async function loadPeople() {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('people').select('*').range(from, from + 999);
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  P = {}; all.forEach(p => P[p.id] = p); ids = Object.keys(P);
+  HOME = P[JASON] ? JASON : (ids.find(i => P[i].rel === 'Grandfather') || ids[0]);
+}
+
+function gender() {
+  const g = {};
+  for (const id of ids) { const r = (P[id].rel || '').toLowerCase();
+    if (/mother|daughter|sister|aunt|wife|niece/.test(r)) g[id] = 'F';
+    else if (/father|\bson\b|brother|uncle|husband|nephew|grandson/.test(r)) g[id] = 'M'; }
+  for (let k = 0; k < 3; k++) for (const id of ids) if (!g[id]) { const s = (P[id].sp || []).find(x => g[x]); if (s) g[id] = g[s] === 'M' ? 'F' : 'M'; }
+  for (const id of ids) if (!g[id]) g[id] = /(a|ah|ie|ey|y|ine|elle|ette|ith|ence|ance)$/i.test(first(P[id])) ? 'F' : 'M';
+  return g;
+}
+const vis = a => (a || []).filter(x => P[x]);
+
+// ---------- tree ----------
+const card = d => { const p = P[d.data.id]; if (!p) return '';
+  return `<div class="card-inner"><div class="tc ${esc(p.color || '')} ${p.hollow ? 'hollow' : ''}">${p.mil?.length ? '<span class="st" title="Military service">★</span>' : ''}${d.is_ancestry && d.depth >= anc && vis(p.par).length ? '<span class="more">▲ more</span>' : ''}<b>${esc(p.name)}</b><div class="y">${esc(yrs(p))}</div><div class="r">${esc(p.rel || '')}</div></div></div>`; };
+
+function buildTree(main) {
+  const g = gender();
+  const data = ids.map(id => ({ id, data: { gender: g[id] }, rels: { parents: vis(P[id].par), spouses: vis(P[id].sp), children: vis(P[id].kids) } }));
+  $('#FamilyChart').innerHTML = '';
+  chart = f3.createChart('#FamilyChart', data).setTransitionTime(800).setCardXSpacing(240).setCardYSpacing(140)
+    .setOrientationVertical().setAncestryDepth(anc).setProgenyDepth(pro).setShowSiblingsOfMain(true);
+  chart.setCardHtml().setCardInnerHtmlCreator(card).setMiniTree(false).setOnHoverPathToMain()
+    .setOnCardClick((e, d) => go(d.data.id, true));
+  chart.updateMainId(main);
+  chart.updateTree(innerWidth < 900 ? { initial: true, tree_position: 'main_to_middle', scale: .8 } : { initial: true });
+}
+function go(id, fromTree) {
+  if (!P[id]) return;
+  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); chart.updateTree({ tree_position: 'main_to_middle' }); }
+  show(id, !fromTree);
+  if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
+  hideToast();
+}
+
+// ---------- person panel ----------
+const rl = (label, a) => a.length ? `<div class="k">${label}</div>${a.map(x => `<button data-go="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(yrs(P[x]))}</small></button>`).join('')}` : '';
+let story = null, revs = [], media = [];
+async function show(id, open) {
+  sel = id; browse = null; const p = P[id];
+  const par = vis(p.par), sp = vis(p.sp), kids = vis(p.kids);
+  const sib = [...new Set(par.flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x]);
+  const src = (p.links || []).map(l => { let h = ''; try { h = new URL(l.u).hostname.replace('www.', ''); } catch (e) {} return `<a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><small>${esc(h)} ↗</small></a>`; }).join('') || '<p style="color:var(--mute)">No sources linked yet.</p>';
+  $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(p.rel || '')}${id !== JASON ? ' · to Jason' : ''}</div></div>
+   <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? '<span class="chip">Probable link</span>' : ''}</div>
+   <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
+   <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
+   <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.length > 1 ? 'Spouses' : 'Spouse', sp)}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}</div>
+   <div class="sec src"><h3>Sources</h3>${src}</div>
+   <div class="sec" id="histSec" hidden><h3>Change history</h3><div class="hist"></div></div>`;
+  $('#sheet').scrollTop = 0;
+  if (open) $('#sheet').classList.add('open');
+  const [r1, r2] = await Promise.all([
+    sb.from('revisions').select('*').eq('person_id', id).order('created_at', { ascending: false }),
+    sb.from('media').select('*').eq('person_id', id).order('created_at', { ascending: true })
+  ]);
+  if (sel !== id) return;
+  revs = r1.data || []; media = r2.data || [];
+  renderStory(p); renderPhotos(p); renderHistory();
+}
+function renderStory(p) {
+  const s = revs[0];
+  $('#storySec').innerHTML = `<h3>Life story</h3>` + (s
+    ? `<div class="storytext">${esc(s.body)}</div><div class="by">Last edited by ${esc(s.author_name || s.author_email)} · ${when(s.created_at)}</div>`
+    : `<div class="story">No story yet. ${me ? `Know something about ${esc(first(p))}? Start their story.` : `Family members who sign in can write ${esc(first(p))}’s story here.`}</div>`)
+    + (me ? `<button class="act" id="editStory">${s ? 'Edit story' : 'Write a story'}</button>` : '');
+}
+async function renderPhotos(p) {
+  const live = media.filter(m => !m.removed_at);
+  const box = $('#photoSec .ph');
+  if (!live.length) box.outerHTML = `<p class="story" style="margin:0">${me ? 'No photos yet.' : 'No photos yet. Family members who sign in can add them.'}</p>`;
+  else {
+    const { data } = await sb.storage.from('photos').createSignedUrls(live.map(m => m.path), 3600);
+    box.innerHTML = live.map((m, i) => { const u = data?.[i]?.signedUrl || ''; const pdf = /\.pdf$/i.test(m.path);
+      return `<a class="tile" href="#" data-media="${m.id}" data-url="${esc(u)}">${pdf ? '<div class="pdf">PDF</div>' : `<img src="${esc(u)}" alt="${esc(m.caption || 'Photo')}" loading="lazy">`}${m.caption ? `<span>${esc(m.caption)}</span>` : ''}</a>`; }).join('');
+  }
+  if (me) $('#photoSec').insertAdjacentHTML('beforeend', '<button class="act g" id="addPhoto">Add a photo</button>');
+}
+function renderHistory() {
+  const items = [
+    ...revs.map((r, i) => ({ t: r.created_at, html: `<span>${i === 0 ? 'Current story' : 'Story version'} · ${esc(r.author_name || r.author_email)} · ${when(r.created_at)}</span>${i > 0 && me ? `<button data-restore="${r.id}">Restore</button>` : ''}` })),
+    ...media.map(m => ({ t: m.created_at, html: `<span>${m.removed_at ? 'Removed photo' : 'Added photo'}${m.caption ? ' “' + esc(m.caption) + '”' : ''} · ${esc(m.author_name || m.author_email)} · ${when(m.created_at)}</span>${m.removed_at && me ? `<button data-unremove="${m.id}">Put back</button>` : ''}` }))
+  ].sort((a, b) => b.t.localeCompare(a.t));
+  $('#histSec').hidden = !items.length;
+  $('#histSec .hist').innerHTML = items.map(x => `<div>${x.html}</div>`).join('');
+}
+
+// ---------- browse ----------
+async function lists(tab) {
+  browse = tab;
+  if (tab === 'recent') {
+    $('#sh').innerHTML = head(tab, 'Loading…');
+    const [a, b] = await Promise.all([
+      sb.from('revisions').select('person_id,author_name,author_email,created_at').order('created_at', { ascending: false }).limit(40),
+      sb.from('media').select('person_id,author_name,author_email,created_at,caption').is('removed_at', null).order('created_at', { ascending: false }).limit(40)]);
+    const L = [...(a.data || []).map(r => ({ ...r, what: 'wrote a story for' })), ...(b.data || []).map(r => ({ ...r, what: 'added a photo of' }))]
+      .filter(r => P[r.person_id]).sort((x, y) => y.created_at.localeCompare(x.created_at)).slice(0, 40);
+    if (browse !== 'recent') return;
+    $('#sh').innerHTML = head(tab, L.length ? 'The newest stories and photos from the family' : 'Nothing added yet. Stories and photos will show here.') +
+      `<div class="rl">${L.map(r => `<button data-go="${esc(r.person_id)}"><b>${esc(P[r.person_id].name)}</b><small>${esc((r.author_name || r.author_email).split('@')[0])} ${r.what === 'added a photo of' ? '📷' : '✎'} ${when(r.created_at)}</small></button>`).join('')}</div>`;
+  } else {
+    const L = tab === 'notable' ? ids.filter(i => P[i].color === 'purple') : tab === 'vets' ? ids.filter(i => P[i].mil?.length) : [...ids].sort((a, b) => P[a].name.localeCompare(P[b].name));
+    $('#sh').innerHTML = head(tab, `${L.length} people · tap one to see them in the tree`) +
+      `<div class="rl">${L.map(x => `<button data-go="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(P[x].rel || '')}</small></button>`).join('')}</div>`;
+  }
+  $('#sheet').scrollTop = 0; $('#sheet').classList.add('open');
+}
+const head = (tab, sub) => `<div class="top"><h2>Browse the family</h2><div class="relt">${esc(sub)}</div></div>
+  <div class="tabs">${[['all', 'Everyone'], ['notable', 'Notable'], ['vets', 'Veterans'], ['recent', 'New']].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+
+// ---------- sign-in ----------
+const dSign = $('#dSign');
+async function refreshAuth() {
+  const { data: { session } } = await sb.auth.getSession();
+  user = session?.user || null; me = null;
+  if (user) {
+    const { data } = await sb.from('members').select('email,name,role').eq('email', user.email.toLowerCase()).maybeSingle();
+    me = data || null;
+  }
+  $('#authBtn').textContent = user ? (me?.role === 'admin' ? 'Family' : 'Sign out') : 'Sign in';
+}
+$('#authBtn').onclick = async () => {
+  if (!user) { $('#fEmail').hidden = false; $('#fCode').hidden = true; $('#sMsg').textContent = ''; dSign.showModal(); return; }
+  if (me?.role === 'admin') { openAdmin(); return; }
+  await sb.auth.signOut(); await restart();
+};
+$('#fEmail').onsubmit = async e => {
+  e.preventDefault(); const email = $('#sEmail').value.trim().toLowerCase();
+  $('#sMsg').className = 'msg'; $('#sMsg').textContent = 'Sending…';
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) { $('#sMsg').className = 'msg err'; $('#sMsg').textContent = error.message; return; }
+  $('#fEmail').hidden = true; $('#fCode').hidden = false; $('#sCode').value = ''; $('#sCode').focus();
+  $('#sMsg').textContent = `We sent a code to ${email}. It can take a minute; check spam too.`;
+};
+$('#backEmail').onclick = () => { $('#fEmail').hidden = false; $('#fCode').hidden = true; $('#sMsg').textContent = ''; };
+$('#fCode').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.verifyOtp({ email: $('#sEmail').value.trim().toLowerCase(), token: $('#sCode').value.trim(), type: 'email' });
+  if (error) { $('#sMsg').className = 'msg err'; $('#sMsg').textContent = 'That code didn’t work. Check it, or send a new one.'; return; }
+  dSign.close(); await restart();
+  if (!me) alertBox('You’re signed in, but this email isn’t on the family list yet. Ask Jason to add ' + user.email + '.');
+};
+function alertBox(text) { $('#lbBody').innerHTML = `<p style="color:var(--ink);font-size:16px">${esc(text)}</p>`; $('#lbRemove').hidden = true; $('#lightbox').showModal(); }
+
+// ---------- editing ----------
+$('#sh').addEventListener('click', async e => {
+  const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); if (innerWidth < 900) $('#sheet').classList.remove('open'); return; }
+  const t = e.target.closest('[data-tab]'); if (t) { lists(t.dataset.tab); return; }
+  if (e.target.closest('#editStory')) { $('#stTitle').textContent = P[sel].name + '’s story'; $('#stBody').value = revs[0]?.body || ''; $('#stMsg').textContent = ''; $('#dStory').showModal(); return; }
+  if (e.target.closest('#addPhoto')) { $('#fPhoto').reset(); $('#phMsg').textContent = ''; $('#dPhoto').showModal(); return; }
+  const r = e.target.closest('[data-restore]');
+  if (r) { const old = revs.find(x => x.id == r.dataset.restore); if (old) { await saveStory(old.body); } return; }
+  const u = e.target.closest('[data-unremove]');
+  if (u) { await sb.from('media').update({ removed_at: null, removed_by: null }).eq('id', u.dataset.unremove); show(sel); return; }
+  const m = e.target.closest('[data-media]');
+  if (m) { e.preventDefault(); const item = media.find(x => x.id == m.dataset.media); const pdf = /\.pdf$/i.test(item.path);
+    $('#lbBody').innerHTML = (pdf ? `<p><a href="${esc(m.dataset.url)}" target="_blank" rel="noopener">Open the PDF ↗</a></p>` : `<img src="${esc(m.dataset.url)}" alt="">`) +
+      `<p style="margin-top:10px;color:var(--ink)">${esc(item.caption || '')}</p><p class="by">Added by ${esc(item.author_name || item.author_email)} · ${when(item.created_at)}</p>`;
+    $('#lbRemove').hidden = !me; $('#lbRemove').dataset.id = item.id; $('#lightbox').showModal(); }
+});
+async function saveStory(body) {
+  const { error } = await sb.from('revisions').insert({ person_id: sel, body, author_email: user.email.toLowerCase(), author_name: me.name });
+  if (error) { $('#stMsg').className = 'msg err'; $('#stMsg').textContent = error.message; return false; }
+  show(sel); return true;
+}
+$('#fStory').onsubmit = async e => { e.preventDefault(); $('#stMsg').className = 'msg'; $('#stMsg').textContent = 'Saving…';
+  if (await saveStory($('#stBody').value.trim())) $('#dStory').close(); };
+$('#fPhoto').onsubmit = async e => {
+  e.preventDefault(); const f = $('#phFile').files[0]; if (!f) return;
+  if (f.size > 15 * 1024 * 1024) { $('#phMsg').className = 'msg err'; $('#phMsg').textContent = 'That file is over 15 MB.'; return; }
+  $('#phMsg').className = 'msg'; $('#phMsg').textContent = 'Uploading…';
+  const path = `${sel}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, '_').slice(-80)}`;
+  const up = await sb.storage.from('photos').upload(path, f, { contentType: f.type });
+  if (up.error) { $('#phMsg').className = 'msg err'; $('#phMsg').textContent = up.error.message; return; }
+  const { error } = await sb.from('media').insert({ person_id: sel, path, caption: $('#phCap').value.trim() || null, author_email: user.email.toLowerCase(), author_name: me.name });
+  if (error) { $('#phMsg').className = 'msg err'; $('#phMsg').textContent = error.message; return; }
+  $('#dPhoto').close(); show(sel);
+};
+$('#lbRemove').onclick = async () => {
+  await sb.from('media').update({ removed_at: new Date().toISOString(), removed_by: user.email.toLowerCase() }).eq('id', $('#lbRemove').dataset.id);
+  $('#lightbox').close(); show(sel);
+};
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// ---------- admin ----------
+async function openAdmin() {
+  $('#aMsg').textContent = ''; $('#fAdd').reset();
+  const { data } = await sb.from('members').select('*').order('added_at');
+  $('#mList').innerHTML = (data || []).map(m => `<li><span><b>${esc(m.name || '')}</b><br><small style="color:var(--mute)">${esc(m.email)} · ${m.role === 'admin' ? 'Admin' : 'Family'}</small></span>${m.email !== user.email.toLowerCase() ? `<button class="act g" data-rm="${esc(m.email)}" style="margin:0">Remove</button>` : ''}</li>`).join('') +
+    `<li><span></span><button class="act g" id="signOut" style="margin:0">Sign out</button></li>`;
+  $('#dAdmin').showModal();
+}
+$('#fAdd').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.from('members').insert({ email: $('#aEmail').value.trim().toLowerCase(), name: $('#aName').value.trim(), role: $('#aRole').value, added_by: user.email.toLowerCase() });
+  if (error) { $('#aMsg').className = 'msg err'; $('#aMsg').textContent = /duplicate/.test(error.message) ? 'That email is already on the list.' : error.message; return; }
+  await openAdmin(); $('#aMsg').className = 'msg'; $('#aMsg').textContent = 'Added. Send them the site link and tell them to sign in with that email.';
+};
+$('#mList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-rm]'); if (b) { await sb.from('members').delete().eq('email', b.dataset.rm); openAdmin(); return; }
+  if (e.target.closest('#signOut')) { $('#dAdmin').close(); await sb.auth.signOut(); await restart(); }
+});
+
+// ---------- controls ----------
+$('#grab').onclick = () => $('#sheet').classList.toggle('open');
+$('#sh').addEventListener('click', e => { if (innerWidth < 900 && e.target.closest('.top')) $('#sheet').classList.toggle('open'); }, true);
+$('#meBtn').onclick = () => go(HOME);
+$('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
+const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro).updateTree({ tree_position: 'fit' }); };
+$('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro);
+$('#pu').onclick = () => depth(anc, pro - 1); $('#pd').onclick = () => depth(anc, pro + 1);
+$('#fit').onclick = () => chart.updateTree({ tree_position: 'fit' });
+const q = $('#q'), hits = $('#hits');
+q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); if (t.length < 2) { hits.style.display = 'none'; return; }
+  const r = ids.filter(i => P[i].name.toLowerCase().includes(t)).slice(0, 30);
+  hits.innerHTML = r.length ? r.map(i => `<button data-id="${esc(i)}">${esc(P[i].name)}<small>${esc(P[i].rel || '')} · ${esc(yrs(P[i]))}</small></button>`).join('') : '<button disabled>No one by that name yet</button>';
+  hits.style.display = 'block'; });
+q.addEventListener('keydown', e => { if (e.key === 'Enter') hits.querySelector('[data-id]')?.click(); });
+hits.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; q.value = ''; hits.style.display = 'none'; q.blur(); go(b.dataset.id); });
+document.addEventListener('click', e => { if (!e.target.closest('.srch')) hits.style.display = 'none'; });
+let tt; const hideToast = () => { const t = $('#toast'); if (t) { t.style.opacity = 0; clearTimeout(tt); tt = setTimeout(() => t.remove(), 700); } };
+setTimeout(hideToast, 6000);
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h] && h !== sel) go(h); });
+
+// ---------- start ----------
+async function restart() {
+  await refreshAuth();
+  await loadPeople();
+  const h = location.hash.slice(1), start = P[h] ? h : HOME;
+  buildTree(start); show(start);
+}
+restart().catch(e => { console.error(e); $('#sh').textContent = 'Could not load the family data. Please refresh.'; });
+}

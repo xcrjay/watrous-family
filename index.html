@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watrous family history</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/family-chart.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121915);--ink:light-dark(#18221d,#e8eee9);--mute:light-dark(#5c6b63,#9fb1a6);--line:light-dark(#e1e7e3,#2b3731);--soft:light-dark(#f3f6f4,#1a231e);--canvas:light-dark(#eef3ef,#0f1612);--ever:#1d3b2f;--gold:#e0a93d;--blue:#3567a8;--purple:#7a46ad;--grey:#97a59d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+h1,h2,h3{font-family:Spectral,Georgia,serif;line-height:1.1;margin:0}
+button{font:inherit;cursor:pointer;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:12px;padding:10px 16px;flex:none;z-index:20}
+.brand{font-family:Spectral,serif;font-size:20px;font-weight:700;margin-right:auto;white-space:nowrap}
+.brand small{display:block;font:500 12px Inter,sans-serif;color:#b6cbbd}
+.srch{position:relative;width:min(360px,46vw)}
+.srch input{width:100%;font-size:16px;height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#18221d}
+.srch input:focus{outline:3px solid var(--gold)}
+#hits{position:absolute;right:0;left:0;top:50px;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 12px 32px #0005;max-height:60vh;overflow:auto;display:none}
+#hits button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;border-bottom:1px solid var(--line)}
+#hits button:hover,#hits button:focus{background:var(--soft)}
+#hits small{display:block;color:var(--mute)}
+.hbtn{height:44px;padding:0 14px;border-radius:10px;border:0;background:#2c5443;color:#fff;font-weight:600;white-space:nowrap}
+.hbtn:focus-visible{outline:3px solid var(--gold)}
+@media(max-width:640px){.brand{display:none}.srch{flex:1;width:auto}header{gap:8px;padding:8px 10px}.hbtn{padding:0 12px}}
+</style>
+<header>
+ <div class="brand">Watrous family<small>Jason’s and Pamela’s families</small></div>
+ <div class="srch"><input id="q" type="search" placeholder="Find a person…" autocomplete="off" aria-label="Find a person"><div id="hits" role="listbox"></div></div>
+ <button class="hbtn wide" id="browseBtn">Browse</button>
+ <button class="hbtn" id="meBtn" title="Back to the start">Home</button>
+ <button class="hbtn" id="authBtn">Sign in</button>
+</header>
+
+<style>
+.main{flex:1;display:flex;min-height:0;position:relative}
+.treewrap{flex:1;position:relative;min-height:0;background:var(--canvas)}
+#FamilyChart{position:absolute;inset:0;height:auto;max-height:none;background:var(--canvas);color:light-dark(#9db3a6,#4d6b5b);--background-color:var(--canvas)}
+#FamilyChart .link{stroke-width:2px}
+#FamilyChart .link.f3-path-to-main{stroke:var(--gold);stroke-width:4px}
+.f3 div.card{cursor:pointer}
+.f3 div.card .card-inner{background:none!important;box-shadow:none!important;border:0!important;width:auto!important;height:auto!important;padding:0!important}
+.f3 div.card{background:none!important;border:0!important;box-shadow:none!important}
+.tc{width:210px;min-height:76px;background:light-dark(#fff,#1d2722);color:var(--ink);border-radius:12px;padding:9px 12px 9px 16px;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;position:relative;overflow:hidden;font-family:Inter,sans-serif;text-align:left;transition:transform .2s,box-shadow .2s}
+.tc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c,var(--grey))}
+.tc.blue{--c:var(--blue)}.tc.purple{--c:var(--purple)}.tc.yellow{--c:var(--gold)}
+.tc.hollow{background:light-dark(#f7f9f8,#18201c);outline:2px dashed light-dark(#c3cec8,#3b4a42);outline-offset:-2px}
+.f3 div.card:hover .tc{transform:translateY(-2px);box-shadow:0 8px 22px #0000002a}
+.tc b{display:block;font:600 15px/1.2 Inter,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tc .y{font-size:13px;color:var(--mute);margin-top:2px}
+.tc .r{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc .more{position:absolute;right:8px;bottom:6px;font-size:11px;font-weight:600;color:var(--blue)}
+.tc .st{position:absolute;right:8px;top:7px;font-size:13px;color:var(--blue)}
+.f3 div.card-main .tc{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 10px 30px #0003}
+.f3 div.card-main .tc b{font-size:16px}
+.f3 div.card-inner.f3-path-to-main .tc{outline:3px solid var(--gold)}
+.f3 div.card-main .card-inner,.f3 div.card-inner.f3-path-to-main{outline:0}
+.ctrl{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;z-index:5;max-width:calc(100% - 24px)}
+.pill{display:flex;align-items:center;background:var(--bg);border-radius:12px;box-shadow:0 2px 10px #0002;overflow:hidden}
+.pill span{padding:0 6px 0 12px;font-size:13px;color:var(--mute);white-space:nowrap}
+.pill em{font-style:normal}@media(max-width:640px){.pill em.lg{display:none}.pill span{padding-left:10px}.pill button{width:40px}}
+.pill b{min-width:22px;text-align:center;font-size:15px}
+.pill button{width:44px;height:44px;border:0;background:none;font-size:20px}
+.pill button:hover{background:var(--soft)}
+.pill button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.legend{position:absolute;right:12px;top:12px;z-index:5;display:flex;gap:12px;flex-wrap:wrap;background:var(--bg);padding:6px 12px;border-radius:10px;font-size:12px;color:var(--mute);box-shadow:0 2px 10px #0001}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.toast{position:absolute;left:50%;top:62px;transform:translateX(-50%);background:var(--ever);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:6;box-shadow:0 6px 20px #0003;transition:opacity .6s;white-space:nowrap}
+@media(max-width:899px){.legend{display:none}.ctrl{bottom:calc(var(--peek) + 12px)}}
+</style>
+<div class="main">
+ <div class="treewrap">
+  <div id="FamilyChart" class="f3"></div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>Direct ancestor</span><span><i style="background:var(--purple)"></i>Notable</span><span><i style="background:var(--grey)"></i>Relative</span><span><i style="border:2px dashed var(--grey)"></i>Probable</span></div>
+  <div class="toast" id="toast">Tap anyone to bring their family into view</div>
+  <div class="ctrl">
+   <div class="pill"><span><em class="lg">Generations </em>up</span><button id="au" aria-label="Fewer ancestor generations">−</button><b id="av">2</b><button id="ad" aria-label="More ancestor generations">+</button></div>
+   <div class="pill"><span>down</span><button id="pu" aria-label="Fewer descendant generations">−</button><b id="pv">2</b><button id="pd" aria-label="More descendant generations">+</button></div>
+   <div class="pill"><button id="fit" aria-label="Fit tree to screen" style="width:auto;padding:0 14px;font-size:15px;font-weight:600">Fit</button></div>
+  </div>
+ </div>
+
+<style>
+.sheet{width:390px;flex:none;background:var(--bg);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;z-index:10}
+.grab{display:none}
+@media(max-width:899px){
+ :root{--peek:92px}
+ .sheet{position:absolute;left:0;right:0;bottom:0;width:auto;height:82%;border:0;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0003;transform:translateY(calc(100% - var(--peek)));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+ .sheet.open{transform:none}
+ .grab{display:block;width:100%;height:24px;border:0;background:none;position:sticky;top:0;z-index:2}
+ .grab::after{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+}
+.sh{padding:4px 20px 26px}
+.sh h2{font-size:30px;margin-top:6px}
+.relt{color:var(--mute);margin:4px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{background:var(--soft);border-radius:999px;padding:5px 11px;font-size:14px}
+.chip.m{background:light-dark(#e6eef9,#1d2a3b);color:light-dark(#244b80,#9fc2ef)}
+.chip.l{background:var(--gold);color:#2a2104}
+.sec{border-top:1px solid var(--line);padding:16px 0 6px;margin-top:12px}
+.sec h3{font-size:20px;margin-bottom:8px}
+.story{background:var(--soft);border-radius:12px;padding:14px;color:var(--mute);font-size:15px}
+.act{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:0;background:var(--ever);color:#fff;font-weight:600;margin-top:10px}
+.act.g{background:none;border:1px solid var(--line);color:var(--ink)}
+.ph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ph div{aspect-ratio:1;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.rl{display:flex;flex-direction:column}
+.rl button{display:flex;justify-content:space-between;gap:10px;text-align:left;border:0;background:none;padding:10px 0;border-bottom:1px solid var(--line);min-height:44px}
+.rl button:hover b{text-decoration:underline}
+.rl small{color:var(--mute);white-space:nowrap}
+.rl .k{font-size:12px;color:var(--mute);margin-top:10px}
+.src a{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;min-height:44px;align-items:center}
+.src a small{color:var(--mute)}
+.tabs{display:flex;gap:6px;margin:12px 0}
+.tabs button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+.tabs button.on{background:var(--ever);color:#fff;border-color:var(--ever)}
+.peekline{display:none}
+@media(max-width:899px){.sheet:not(.open) .sh>*:not(.top){visibility:hidden}}
+</style>
+ <aside class="sheet" id="sheet" aria-label="Person details"><button class="grab" id="grab" aria-label="Expand details"></button><div class="sh" id="sh"></div></aside>
+</div>
+
+<style>
+dialog{border:0;border-radius:16px;max-width:440px;width:calc(100% - 28px);background:var(--bg);color:var(--ink);padding:22px;box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0009}
+dialog h3{font-size:24px;margin-bottom:6px}
+dialog p{color:var(--mute);margin:0 0 14px}
+.fld{display:block;margin:10px 0}
+.fld span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.fld input,.fld textarea,.fld select{width:100%;font:16px/1.5 Inter,sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.fld textarea{min-height:240px;resize:vertical}
+.fld input:focus,.fld textarea:focus{outline:3px solid var(--gold);border-color:transparent}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.msg{font-size:14px;margin-top:8px;color:var(--mute)}.msg.err{color:#b3261e}
+.storytext{white-space:pre-wrap;font-size:16px;color:var(--ink);background:none;padding:0}
+.by{font-size:13px;color:var(--mute);margin-top:8px}
+.hist{font-size:14px}
+.hist div{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.hist button{border:1px solid var(--line);background:none;border-radius:8px;min-height:36px;padding:0 10px;font-size:13px}
+.ph img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.ph a.tile{aspect-ratio:1;display:block;border-radius:10px;overflow:hidden;background:var(--soft);position:relative}
+.ph a.tile span{position:absolute;inset:auto 0 0 0;background:#000a;color:#fff;font-size:12px;padding:4px 6px}
+.ph .pdf{display:grid;place-items:center;height:100%;font-weight:600;color:var(--mute)}
+#lightbox img{max-width:100%;max-height:70vh;display:block;margin:0 auto;border-radius:10px}
+.admin li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);list-style:none}
+.admin ul{padding:0;margin:0}
+</style>
+<dialog id="dSign"><h3>Family sign-in</h3><p id="signP">Enter your email and we’ll send you a 6-digit code. No password needed.</p>
+<form id="fEmail"><label class="fld"><span>Email</span><input id="sEmail" type="email" autocomplete="email" required></label><div class="row"><button class="act" type="submit">Send my code</button><button class="act g" type="button" data-close>Cancel</button></div></form>
+<form id="fCode" hidden><label class="fld"><span>6-digit code from your email</span><input id="sCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label><div class="row"><button class="act" type="submit">Sign in</button><button class="act g" type="button" id="backEmail">Use a different email</button></div></form>
+<div class="msg" id="sMsg"></div></dialog>
+<dialog id="dStory"><h3 id="stTitle">Life story</h3><p>Write what you know: memories, research, where they lived and worked. Every version is saved, so nothing is ever lost.</p>
+<form id="fStory"><label class="fld"><span>Story</span><textarea id="stBody" required></textarea></label><div class="row"><button class="act" type="submit">Save story</button><button class="act g" type="button" data-close>Cancel</button></div><div class="msg" id="stMsg"></div></form></dialog>
+<dialog id="dPhoto"><h3>Add a photo or document</h3><p>Photos, scans of records, letters (JPG, PNG, WebP or PDF, up to 15 MB).</p>
+<form id="fPhoto"><label class="fld"><span>File</span><input id="phFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf" required></label><label class="fld"><span>Caption (who, where, when)</span><input id="phCap" maxlength="300"></label><div class="row"><button class="act" type="submit">Upload</button><button class="act g" type="button" data-close>Cancel</button></div><div class="msg" id="phMsg"></div></form></dialog>
+<dialog id="lightbox"><div id="lbBody"></div><div class="row"><button class="act g" data-close>Close</button><button class="act g" id="lbRemove" hidden>Remove from page</button></div></dialog>
+<dialog id="dAdmin" class="admin"><h3>Family members</h3><p>Anyone on this list can sign in with their email, see living relatives and add stories and photos.</p>
+<form id="fAdd"><label class="fld"><span>Their email</span><input id="aEmail" type="email" required></label><label class="fld"><span>Their name</span><input id="aName" required></label><label class="fld"><span>Role</span><select id="aRole"><option value="editor">Family member (can add and edit)</option><option value="admin">Admin (can also invite people)</option></select></label><div class="row"><button class="act" type="submit">Add to the family list</button><button class="act g" type="button" data-close>Close</button></div><div class="msg" id="aMsg"></div></form>
+<ul id="mList"></ul></dialog>
+
+<script src="lib/d3.min.js"></script>
+<script src="lib/family-chart.min.js"></script>
+<script src="lib/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
