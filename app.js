@@ -113,15 +113,31 @@ function markEx() {
     const ex = l && l.spouse && l.source?.data && l.target?.data && isEx(l.source.data.id, l.target.data.id);
     this.classList.toggle('ex', !!ex);
   });
+  crossLinks();
 }
-function upd(o) { chart.updateTree(o); markEx(); setTimeout(markEx, 50); }
+// Cousin marriages: shared ancestors are drawn once; extra lines connect the second child to them.
+function crossLinks() {
+  const root = d3.select('#FamilyChart'), lv = root.select('.links_view');
+  lv.selectAll('path.xlink').remove();
+  const nodes = root.select('.cards_view').selectAll('div.card_cont').data().filter(n => n && n.data && P[n.data.id]);
+  const byId = {};
+  nodes.forEach(n => { if (n.is_ancestry || n.data.main) (byId[n.data.id] ||= []).push(n); });
+  nodes.forEach(n => {
+    if (!(n.is_ancestry || n.data.main) || (n.children && n.children.length) || n.depth >= anc) return;
+    const pars = vis(P[n.data.id].par).map(p => (byId[p] || []).find(x => x !== n)).filter(Boolean);
+    if (!pars.length) return;
+    const px = pars.reduce((a, p) => a + p.x, 0) / pars.length, py = pars[0].y, my = (n.y + py) / 2;
+    lv.append('path').attr('class', 'link xlink').attr('fill', 'none').attr('d', `M${n.x},${n.y} V${my} H${px} V${py}`);
+  });
+}
+function upd(o) { chart.updateTree(o); markEx(); setTimeout(markEx, 50); setTimeout(markEx, 900); }
 function buildTree(main) {
   const g = gender(); G = g;
   VIEW = (me?.person_id && P[me.person_id]) ? me.person_id : (P[JASON] ? JASON : null); upCache = null; relCache = {};
   const data = ids.map(id => ({ id, data: { gender: g[id] }, rels: { parents: vis(P[id].par), spouses: vis(P[id].sp), children: vis(P[id].kids) } }));
   $('#FamilyChart').innerHTML = '';
   chart = f3.createChart('#FamilyChart', data).setTransitionTime(800).setCardXSpacing(240).setCardYSpacing(140)
-    .setOrientationVertical().setAncestryDepth(anc).setProgenyDepth(pro).setShowSiblingsOfMain(true);
+    .setOrientationVertical().setAncestryDepth(anc).setProgenyDepth(pro).setShowSiblingsOfMain(true).setDuplicateBranchToggle(true);
   chart.setCardHtml().setCardInnerHtmlCreator(card).setMiniTree(false).setOnHoverPathToMain()
     .setOnCardClick((e, d) => go(d.data.id, true));
   chart.updateMainId(main);
