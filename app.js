@@ -50,6 +50,22 @@ const gw = (id, m, f, n) => G[id] === 'M' ? m : G[id] === 'F' ? f : n;
 const times = n => n === 1 ? 'Great-' : `${n}× great-`;
 const ord = n => n + (['th','st','nd','rd'][((n % 100) - 20) % 10] || ['th','st','nd','rd'][n % 100] || 'th');
 const removed = n => n === 0 ? '' : n === 1 ? ', once removed' : n === 2 ? ', twice removed' : `, ${n}× removed`;
+function upsVia(id) { // ancestor -> [generations up, the child below it on the way down]
+  const d = { [id]: [0, null] }, q = [id];
+  while (q.length) { const x = q.shift(); for (const p of vis(P[x]?.par)) if (!(p in d)) { d[p] = [d[x][0] + 1, x]; q.push(p); } }
+  return d;
+}
+function connection(id) { // {ca, caSp, left:[...down to viewer], right:[...down to id]}
+  const start = VIEW || HOME; if (!start || !P[id] || id === start) return null;
+  const a = upsVia(start), b = upsVia(id); let best = null;
+  for (const k in b) if (k in a) { const s = a[k][0] + b[k][0]; if (!best || s < best[0]) best = [s, k]; }
+  if (!best) return null;
+  const ca = best[1], chain = (m, x) => { const out = []; let c = m[x][1]; while (c) { out.push(c); c = m[c][1]; } return out; };
+  const left = chain(a, ca), right = chain(b, ca);
+  const nextL = left[0] || start, nextR = right[0] || id;
+  const caSp = vis(P[ca].sp).find(s => vis(P[nextL]?.par).includes(s) && vis(P[nextR]?.par).includes(s)) || null;
+  return { start, ca, caSp, left, right, gens: best[0] };
+}
 function blood(id) {
   if (!upCache) upCache = ups(VIEW);
   const a = upCache, b = ups(id); let best = null;
@@ -129,6 +145,7 @@ async function show(id, open) {
   const src = (p.links || []).map(l => { let h = ''; try { h = new URL(l.u).hostname.replace('www.', ''); } catch (e) {} return `<a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><small>${esc(h)} ↗</small></a>`; }).join('') || '<p style="color:var(--mute)">No sources linked yet.</p>';
   $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(relOf(id))}${id === VIEW ? '' : VIEW === JASON ? ' · to Jason' : ' · to you'}</div></div>
    <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? '<span class="chip">Probable link</span>' : ''}</div>
+   ${connBox(id)}
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
    <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.filter(x => !isEx(id, x)).length > 1 ? 'Spouses' : 'Spouse', sp.filter(x => !isEx(id, x)))}${rl('Former spouse (divorced)', sp.filter(x => isEx(id, x)))}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}</div>
@@ -170,6 +187,28 @@ function renderHistory() {
   $('#histSec').hidden = !items.length;
   $('#histSec .hist').innerHTML = items.map(x => `<div>${x.html}</div>`).join('');
 }
+
+// ---------- connection chart ----------
+function connBox(id) {
+  const c = connection(id); if (!c) return '';
+  const who = c.start === VIEW ? 'you' : P[c.start].name.split(' ')[0];
+  const via = c.ca === c.start || c.ca === id ? '' : ` through ${P[c.ca].name}${c.caSp ? ' & ' + P[c.caSp].name : ''}`;
+  return `<div class="sec"><h3>How ${who === 'you' ? 'you’re' : who + ' is'} connected</h3><div class="conn">${c.start === VIEW ? esc(relOf(id)) + (via ? ', ' : '') : 'Related to ' + esc(P[c.start].name) + (via ? ' ' : '')}${esc(via.trim())}. ${c.gens} steps on the tree.</div><button class="act" data-path="${esc(id)}">See the connection</button></div>`;
+}
+const pc2 = (x, end) => `<button class="pc2 ${esc(P[x].color || '')} ${end ? 'end' : ''}" data-pgo="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(yrs(P[x]))}</small><small>${esc(relOf(x))}</small></button>`;
+function showPath(id) {
+  const c = connection(id); if (!c) return;
+  const L = c.left, R = c.right;
+  // ancestor/descendant: a single line
+  const one = !L.length || !R.length, line = L.length ? L : R;
+  $('#pTitle').textContent = `${P[c.start].name.split(' ')[0]} and ${P[id].name}`;
+  $('#pSub').textContent = (c.start === VIEW ? relOf(id) + '. ' : '') + 'Shared ancestors at the top; follow each line down.';
+  $('#pBody').innerHTML = `<div class="pth ${one ? 'one' : ''}"><div class="ca">${pc2(c.ca, c.ca === id || c.ca === c.start)}${c.caSp ? pc2(c.caSp) : ''}</div>` +
+    (one ? `<div class="col">${line.map((x, i) => pc2(x, i === line.length - 1)).join('')}</div>`
+         : `<div class="col">${L.map((x, i) => pc2(x, i === L.length - 1)).join('')}</div><div class="col">${R.map((x, i) => pc2(x, i === R.length - 1)).join('')}</div>`) + '</div>';
+  $('#dPath').showModal(); $('#dPath').scrollTop = 0;
+}
+$('#pBody').addEventListener('click', e => { const b = e.target.closest('[data-pgo]'); if (!b) return; $('#dPath').close(); go(b.dataset.pgo); });
 
 // ---------- browse ----------
 async function lists(tab) {
@@ -231,6 +270,7 @@ function alertBox(text) { $('#lbBody').innerHTML = `<p style="color:var(--ink);f
 
 // ---------- editing ----------
 $('#sh').addEventListener('click', async e => {
+  const pp = e.target.closest('[data-path]'); if (pp) { showPath(pp.dataset.path); return; }
   const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); if (innerWidth < 900) $('#sheet').classList.remove('open'); return; }
   const t = e.target.closest('[data-tab]'); if (t) { lists(t.dataset.tab); return; }
   if (e.target.closest('#editStory')) { $('#stTitle').textContent = P[sel].name + '’s story'; $('#stBody').value = revs[0]?.body || ''; $('#stMsg').textContent = ''; $('#dStory').showModal(); return; }

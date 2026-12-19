@@ -168,10 +168,27 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <dialog id="dAdmin" class="admin"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Family members</h3><button class="act g" type="button" data-close style="margin:0;min-width:44px" aria-label="Close">✕ Close</button></div><p>Anyone on this list can sign in with their email, see living relatives and add stories and photos.</p>
 <form id="fAdd"><label class="fld"><span>Their email</span><input id="aEmail" type="email" required></label><label class="fld"><span>Their name</span><input id="aName" required></label><label class="fld"><span>Who they are on the tree (start typing a name)</span><input id="aPerson" list="plist" autocomplete="off" placeholder="e.g. Hilary McCabe"></label><datalist id="plist"></datalist><label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:15px"><input id="aInvite" type="checkbox" checked style="width:22px;height:22px"> Email them an invite now</label><label class="fld"><span>Role</span><select id="aRole"><option value="editor">Family member (can add and edit)</option><option value="admin">Admin (can also invite people)</option></select></label><div class="row"><button class="act" type="submit">Add and invite</button><button class="act g" type="button" data-close>Done</button></div><div class="msg" id="aMsg"></div></form>
 <ul id="mList"></ul></dialog>
+<style>
+#dPath{max-width:640px;width:calc(100% - 20px);max-height:88vh;overflow:auto;padding:18px}
+.pth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px;margin-top:12px}
+.pth .ca{grid-column:1/-1;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-bottom:18px;position:relative}
+.pth .ca::after{content:"";position:absolute;left:25%;right:25%;bottom:0;height:18px;border:2px solid var(--gold);border-bottom:0;border-radius:10px 10px 0 0}
+.pth.one .ca::after{left:50%;right:auto;border-width:0 0 0 2px;border-radius:0}
+.pth.one{grid-template-columns:minmax(0,1fr)}
+.col{display:flex;flex-direction:column;align-items:center}
+.col .pc2{margin-top:18px;position:relative}
+.col .pc2::before{content:"";position:absolute;left:50%;top:-18px;height:18px;border-left:2px solid var(--gold)}
+.pc2{width:100%;max-width:230px;text-align:left;border:1px solid var(--line);border-left:6px solid var(--grey);border-radius:12px;padding:8px 10px;background:light-dark(#fff,#1d2722);color:var(--ink);font:inherit;cursor:pointer}
+.pc2.blue{border-left-color:var(--blue)}.pc2.purple{border-left-color:var(--purple)}.pc2.yellow{border-left-color:var(--gold)}
+.pc2 b{display:block;font-size:15px;line-height:1.2}.pc2 small{display:block;color:var(--mute);font-size:12px}
+.pc2.end{outline:3px solid var(--gold)}
+.conn{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}
+</style>
+<dialog id="dPath"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="pTitle">How you’re connected</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div><p id="pSub" style="margin:6px 0 0"></p><div id="pBody"></div></dialog>
 
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
