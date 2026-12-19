@@ -127,7 +127,7 @@ function crossLinks() {
     const pars = vis(P[n.data.id].par).map(p => (byId[p] || []).find(x => x !== n)).filter(Boolean);
     if (!pars.length) return;
     const px = pars.reduce((a, p) => a + p.x, 0) / pars.length, py = pars[0].y, my = (n.y + py) / 2;
-    lv.append('path').attr('class', 'link xlink').attr('fill', 'none').attr('d', `M${n.x},${n.y} V${my} H${px} V${py}`);
+    lv.append('path').attr('class', 'xlink').attr('fill', 'none').attr('d', `M${n.x},${n.y} V${my} H${px} V${py}`);
   });
 }
 function upd(o) { chart.updateTree(o); markEx(); setTimeout(markEx, 50); setTimeout(markEx, 900); }
