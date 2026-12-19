@@ -104,7 +104,7 @@ function relOf(id) {
 }
 
 // ---------- tree ----------
-const card = d => { const p = P[d.data.id]; if (!p) return '';
+const card = d => { const p = P[d.data.id]; if (!p) return d.data.to_add ? `<div class="card-inner"><div class="tc hollow unk"><b>${d.data.data?.gender === 'F' ? 'Wife' : 'Spouse'} not yet found</b><div class="y">No record linked yet</div></div></div>` : '';
   return `<div class="card-inner"><div class="tc ${esc(p.color || '')} ${p.hollow ? 'hollow' : ''}">${p.mil?.length ? '<span class="st" title="Military service">★</span>' : ''}${d.is_ancestry && d.depth >= anc && vis(p.par).length ? '<span class="more">▲ more</span>' : ''}<b>${esc(p.name)}</b><div class="y">${esc(yrs(p))}</div><div class="r">${esc(relOf(d.data.id))}</div></div></div>`; };
 
 const isEx = (a, b) => (P[a]?.ex || []).includes(b) || (P[b]?.ex || []).includes(a);

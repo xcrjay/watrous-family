@@ -58,6 +58,7 @@ header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:
 .tc{width:210px;min-height:76px;background:light-dark(#fff,#1d2722);color:var(--ink);border-radius:12px;padding:9px 12px 9px 16px;box-shadow:0 1px 2px #0002,0 4px 14px #0000000f;position:relative;overflow:hidden;font-family:Inter,sans-serif;text-align:left;transition:transform .2s,box-shadow .2s}
 .tc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c,var(--grey))}
 .tc.blue{--c:var(--blue)}.tc.purple{--c:var(--purple)}.tc.yellow{--c:var(--gold)}
+.tc.unk{opacity:.7}.tc.unk b{font-weight:500;font-style:italic}
 .tc.hollow{background:light-dark(#f7f9f8,#18201c);outline:2px dashed light-dark(#c3cec8,#3b4a42);outline-offset:-2px}
 .f3 div.card:hover .tc{transform:translateY(-2px);box-shadow:0 8px 22px #0000002a}
 .tc b{display:block;font:600 15px/1.2 Inter,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -192,6 +193,6 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
