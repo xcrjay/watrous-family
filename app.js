@@ -119,7 +119,7 @@ function markEx() {
 function crossLinks() {
   const root = d3.select('#FamilyChart'), lv = root.select('.links_view');
   lv.selectAll('path.xlink').remove();
-  const nodes = root.select('.cards_view').selectAll('div.card_cont').data().filter(n => n && n.data && P[n.data.id]);
+  const nodes = root.selectAll('div.card_cont').data().filter(n => n && n.data && P[n.data.id]);
   const byId = {};
   nodes.forEach(n => { if (n.is_ancestry || n.data.main) (byId[n.data.id] ||= []).push(n); });
   nodes.forEach(n => {
