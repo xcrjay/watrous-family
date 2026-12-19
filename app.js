@@ -269,8 +269,8 @@ async function openAdmin() {
   $('#aMsg').textContent = ''; $('#fAdd').reset();
   if (!plistDone) { $('#plist').innerHTML = [...ids].sort((a, b) => P[a].name.localeCompare(P[b].name)).map(i => `<option value="${esc(plabel(i))}">`).join(''); plistDone = true; }
   const { data } = await sb.from('members').select('*').order('added_at');
-  $('#mList').innerHTML = (data || []).map(m => `<li><span><b>${esc(m.name || '')}</b><br><small style="color:var(--mute)">${esc(m.email)} · ${m.role === 'admin' ? 'Admin' : 'Family'}<br>${m.person_id && P[m.person_id] ? 'On the tree as ' + esc(P[m.person_id].name) : 'Not linked to the tree yet'}</small><br><input class="lnk" data-em="${esc(m.email)}" list="plist" placeholder="Link to a person…" style="margin-top:6px;width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></span>${m.email !== user.email.toLowerCase() ? `<button class="act g" data-rm="${esc(m.email)}" style="margin:0">Remove</button>` : ''}</li>`).join('') +
-    `<li><span></span><button class="act g" id="signOut" style="margin:0">Sign out</button></li>`;
+  $('#mList').innerHTML = (data || []).map(m => `<li><span><b>${esc(m.name || '')}</b><br><small style="color:var(--mute)">${esc(m.email)} · ${m.role === 'admin' ? 'Admin' : 'Family'}<br>${m.person_id && P[m.person_id] ? 'On the tree as ' + esc(P[m.person_id].name) : 'Not linked to the tree yet'}</small><br><input class="lnk" data-em="${esc(m.email)}" list="plist" placeholder="Link to a person…" style="margin-top:6px;width:100%;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></span>${m.email !== user.email.toLowerCase() ? `<span style="display:flex;flex-direction:column;gap:6px"><button class="act" data-inv="${esc(m.email)}" style="margin:0">Send invite</button><button class="act g" data-rm="${esc(m.email)}" style="margin:0">Remove</button></span>` : ''}</li>`).join('') +
+    `<li><span style="color:var(--mute);font-size:14px">Signed in as ${esc(user.email)}</span><button class="act g" id="signOut" style="margin:0">Sign out</button></li>`;
   $('#dAdmin').showModal();
 }
 $('#fAdd').onsubmit = async e => {
@@ -279,7 +279,9 @@ $('#fAdd').onsubmit = async e => {
   if (pid === undefined) { $('#aMsg').className = 'msg err'; $('#aMsg').textContent = 'Pick the person from the list as it appears, or leave it blank.'; return; }
   const { error } = await sb.from('members').insert({ email: $('#aEmail').value.trim().toLowerCase(), name: $('#aName').value.trim(), role: $('#aRole').value, added_by: user.email.toLowerCase(), person_id: pid });
   if (error) { $('#aMsg').className = 'msg err'; $('#aMsg').textContent = /duplicate/.test(error.message) ? 'That email is already on the list.' : error.message; return; }
-  await openAdmin(); $('#aMsg').className = 'msg'; $('#aMsg').textContent = 'Added. Send them the site link and tell them to sign in with that email.';
+  const em = $('#aEmail').value.trim().toLowerCase(), doInv = $('#aInvite').checked;
+  await openAdmin();
+  if (doInv) await invite(em); else { $('#aMsg').className = 'msg'; $('#aMsg').textContent = 'Added. Tap “Send invite” next to their name when you want to email them.'; }
 };
 $('#mList').addEventListener('change', async e => {
   const inp = e.target.closest('.lnk'); if (!inp) return;
@@ -288,7 +290,16 @@ $('#mList').addEventListener('change', async e => {
   if (inp.dataset.em === user.email.toLowerCase()) { me.person_id = pid; HOME = pid; }
   openAdmin();
 });
+const SITE = 'https://xcrjay.github.io/watrous-family/';
+async function invite(em) {
+  $('#aMsg').className = 'msg'; $('#aMsg').textContent = `Sending an invite to ${em}…`;
+  const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true, emailRedirectTo: SITE } });
+  if (error) { $('#aMsg').className = 'msg err'; $('#aMsg').textContent = /rate|seconds/i.test(error.message) ? 'Too many emails just now. Wait a minute and try “Send invite” again.' : 'Couldn’t send: ' + error.message; return; }
+  $('#aMsg').textContent = `Invite sent to ${em}. They tap “Open the family site” in the email (it works for 24 hours).`;
+  $('#aMsg').scrollIntoView({ block: 'nearest' });
+}
 $('#mList').addEventListener('click', async e => {
+  const iv = e.target.closest('[data-inv]'); if (iv) { iv.disabled = true; await invite(iv.dataset.inv); iv.disabled = false; return; }
   const b = e.target.closest('[data-rm]'); if (b) { await sb.from('members').delete().eq('email', b.dataset.rm); openAdmin(); return; }
   if (e.target.closest('#signOut')) { $('#dAdmin').close(); await sb.auth.signOut(); await restart(); }
 });
