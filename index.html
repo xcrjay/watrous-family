@@ -44,9 +44,12 @@ header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:
 
 <style>
 .main{flex:1;display:flex;min-height:0;position:relative}
-.treewrap{flex:1;position:relative;min-height:0;background:var(--canvas)}
-#FamilyChart{position:absolute;inset:0;height:auto;max-height:none;background:var(--canvas);color:light-dark(#9db3a6,#4d6b5b);--background-color:var(--canvas)}
-#FamilyChart .link{stroke-width:2px}
+.treewrap{flex:1;position:relative;min-height:0;background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.7),rgba(255,255,255,0) 68%),url(img/bg-light.svg) 0 0/180px 180px,#e7efe9}
+@media (prefers-color-scheme:dark){.treewrap{background:radial-gradient(ellipse at 50% 38%,rgba(52,92,72,.35),rgba(0,0,0,0) 70%),url(img/bg-dark.svg) 0 0/180px 180px,#0d1410}}
+:root[data-theme=light] .treewrap{background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.7),rgba(255,255,255,0) 68%),url(img/bg-light.svg) 0 0/180px 180px,#e7efe9}
+#FamilyChart{position:absolute;inset:0;height:auto;max-height:none;background:transparent!important;color:light-dark(#6c8c7a,#7ea592);--background-color:transparent}
+#FamilyChart svg{background:transparent!important}
+#FamilyChart .link{stroke-width:2px;stroke:light-dark(#6f8f7d,#86ab97)}
 #FamilyChart .link.ex{stroke-dasharray:7 6}
 #FamilyChart .link.f3-path-to-main{stroke:var(--gold);stroke-width:4px}
 .f3 div.card{cursor:pointer}
@@ -189,6 +192,6 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
