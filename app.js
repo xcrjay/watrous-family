@@ -29,7 +29,8 @@ async function loadPeople() {
 
 function gender() {
   const g = {};
-  for (const id of ids) { const r = (P[id].rel || '').toLowerCase();
+  for (const id of ids) if (P[id].sex) g[id] = P[id].sex;
+  for (const id of ids) { if (g[id]) continue; const r = (P[id].rel || '').toLowerCase();
     if (/mother|daughter|sister|aunt|wife|niece/.test(r)) g[id] = 'F';
     else if (/father|\bson\b|brother|uncle|husband|nephew|grandson/.test(r)) g[id] = 'M'; }
   for (let k = 0; k < 3; k++) for (const id of ids) if (!g[id]) { const s = (P[id].sp || []).find(x => g[x]); if (s) g[id] = g[s] === 'M' ? 'F' : 'M'; }
@@ -104,7 +105,7 @@ function relOf(id) {
 }
 
 // ---------- tree ----------
-const card = d => { const p = P[d.data.id]; if (!p) return d.data.to_add ? `<div class="card-inner"><div class="tc hollow unk"><b>${d.data.data?.gender === 'F' ? 'Wife' : 'Spouse'} not yet found</b><div class="y">No record linked yet</div></div></div>` : '';
+const card = d => { const p = P[d.data.id]; if (!p) return d.data.to_add ? `<div class="card-inner"><div class="tc hollow unk"><b>Other parent not added</b><div class="y">No record linked yet</div></div></div>` : '';
   return `<div class="card-inner"><div class="tc ${esc(p.color || '')} ${p.hollow ? 'hollow' : ''}">${p.mil?.length ? '<span class="st" title="Military service">★</span>' : ''}${d.is_ancestry && d.depth >= anc && vis(p.par).length ? '<span class="more">▲ more</span>' : ''}<b>${esc(p.name)}</b><div class="y">${esc(yrs(p))}</div><div class="r">${esc(relOf(d.data.id))}</div></div></div>`; };
 
 const isEx = (a, b) => (P[a]?.ex || []).includes(b) || (P[b]?.ex || []).includes(a);
