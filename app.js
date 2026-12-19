@@ -70,8 +70,8 @@ function relOf(id) {
   if (id in relCache) return relCache[id];
   let r = blood(id);
   if (!r) {
-    const sp = vis(P[VIEW].sp)[0];
-    if (sp === id) r = gw(id, 'Husband', 'Wife', 'Spouse');
+    const sp = vis(P[VIEW].sp).find(x => !isEx(VIEW, x));
+    if (vis(P[VIEW].sp).includes(id)) r = isEx(VIEW, id) ? gw(id, 'Former husband', 'Former wife', 'Former spouse') : gw(id, 'Husband', 'Wife', 'Spouse');
     else {
       const low = b => b.charAt(0).toLowerCase() + b.slice(1);
       for (const s of vis(P[id].sp)) { const b = blood(s); if (!b || b === 'You') continue;
@@ -91,6 +91,14 @@ function relOf(id) {
 const card = d => { const p = P[d.data.id]; if (!p) return '';
   return `<div class="card-inner"><div class="tc ${esc(p.color || '')} ${p.hollow ? 'hollow' : ''}">${p.mil?.length ? '<span class="st" title="Military service">★</span>' : ''}${d.is_ancestry && d.depth >= anc && vis(p.par).length ? '<span class="more">▲ more</span>' : ''}<b>${esc(p.name)}</b><div class="y">${esc(yrs(p))}</div><div class="r">${esc(relOf(d.data.id))}</div></div></div>`; };
 
+const isEx = (a, b) => (P[a]?.ex || []).includes(b) || (P[b]?.ex || []).includes(a);
+function markEx() {
+  d3.select('#FamilyChart').selectAll('path.link').each(function (l) {
+    const ex = l && l.spouse && l.source?.data && l.target?.data && isEx(l.source.data.id, l.target.data.id);
+    this.classList.toggle('ex', !!ex);
+  });
+}
+function upd(o) { chart.updateTree(o); markEx(); setTimeout(markEx, 50); }
 function buildTree(main) {
   const g = gender(); G = g;
   VIEW = (me?.person_id && P[me.person_id]) ? me.person_id : (P[JASON] ? JASON : null); upCache = null; relCache = {};
@@ -101,11 +109,11 @@ function buildTree(main) {
   chart.setCardHtml().setCardInnerHtmlCreator(card).setMiniTree(false).setOnHoverPathToMain()
     .setOnCardClick((e, d) => go(d.data.id, true));
   chart.updateMainId(main);
-  chart.updateTree(innerWidth < 900 ? { initial: true, tree_position: 'main_to_middle', scale: .8 } : { initial: true });
+  upd(innerWidth < 900 ? { initial: true, tree_position: 'main_to_middle', scale: .8 } : { initial: true });
 }
 function go(id, fromTree) {
   if (!P[id]) return;
-  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); chart.updateTree({ tree_position: 'main_to_middle' }); }
+  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); }
   show(id, !fromTree);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   hideToast();
@@ -123,7 +131,7 @@ async function show(id, open) {
    <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? '<span class="chip">Probable link</span>' : ''}</div>
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
-   <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.length > 1 ? 'Spouses' : 'Spouse', sp)}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}</div>
+   <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.filter(x => !isEx(id, x)).length > 1 ? 'Spouses' : 'Spouse', sp.filter(x => !isEx(id, x)))}${rl('Former spouse (divorced)', sp.filter(x => isEx(id, x)))}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}</div>
    <div class="sec src"><h3>Sources</h3>${src}</div>
    <div class="sec" id="histSec" hidden><h3>Change history</h3><div class="hist"></div></div>`;
   $('#sheet').scrollTop = 0;
@@ -309,10 +317,10 @@ $('#grab').onclick = () => $('#sheet').classList.toggle('open');
 $('#sh').addEventListener('click', e => { if (innerWidth < 900 && e.target.closest('.top')) $('#sheet').classList.toggle('open'); }, true);
 $('#meBtn').onclick = () => go(HOME);
 $('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
-const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro).updateTree({ tree_position: 'fit' }); };
+const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro); upd({ tree_position: 'fit' }); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro);
 $('#pu').onclick = () => depth(anc, pro - 1); $('#pd').onclick = () => depth(anc, pro + 1);
-$('#fit').onclick = () => chart.updateTree({ tree_position: 'fit' });
+$('#fit').onclick = () => upd({ tree_position: 'fit' });
 const q = $('#q'), hits = $('#hits');
 q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); if (t.length < 2) { hits.style.display = 'none'; return; }
   const r = ids.filter(i => P[i].name.toLowerCase().includes(t)).slice(0, 30);

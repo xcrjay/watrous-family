@@ -47,6 +47,7 @@ header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:
 .treewrap{flex:1;position:relative;min-height:0;background:var(--canvas)}
 #FamilyChart{position:absolute;inset:0;height:auto;max-height:none;background:var(--canvas);color:light-dark(#9db3a6,#4d6b5b);--background-color:var(--canvas)}
 #FamilyChart .link{stroke-width:2px}
+#FamilyChart .link.ex{stroke-dasharray:7 6}
 #FamilyChart .link.f3-path-to-main{stroke:var(--gold);stroke-width:4px}
 .f3 div.card{cursor:pointer}
 .f3 div.card .card-inner{background:none!important;box-shadow:none!important;border:0!important;width:auto!important;height:auto!important;padding:0!important}
@@ -171,6 +172,6 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
