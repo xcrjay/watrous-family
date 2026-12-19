@@ -123,7 +123,7 @@ function crossLinks() {
   const byId = {};
   nodes.forEach(n => { if (n.is_ancestry || n.data.main) (byId[n.data.id] ||= []).push(n); });
   nodes.forEach(n => {
-    if (!(n.is_ancestry || n.data.main) || (n.children && n.children.length) || n.depth >= anc) return;
+    if (!(n.is_ancestry || n.data.main) || !(n._toggle < 0)) return;
     const pars = vis(P[n.data.id].par).map(p => (byId[p] || []).find(x => x !== n)).filter(Boolean);
     if (!pars.length) return;
     const px = pars.reduce((a, p) => a + p.x, 0) / pars.length, py = pars[0].y, my = (n.y + py) / 2;
