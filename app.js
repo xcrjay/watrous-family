@@ -259,7 +259,8 @@ async function lists(tab) {
   $('#sheet').scrollTop = 0; $('#sheet').classList.add('open');
 }
 const head = (tab, sub) => `<div class="top"><h2>Browse the family</h2><div class="relt">${esc(sub)}</div></div>
-  <div class="tabs">${[['all', 'Everyone'], ['notable', 'Notable'], ['vets', 'Veterans'], ['recent', 'New'], ...(me ? [['reports', 'Reports' + (openReps ? ' (' + openReps + ')' : '')]] : [])].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  ${me && openReps && tab !== 'reports' ? `<button class="repbar" data-tab="reports">${openReps} reported ${openReps === 1 ? 'discrepancy' : 'discrepancies'} to check<small>›</small></button>` : ''}
+  <div class="tabs">${[['all', 'Everyone'], ['notable', 'Notable'], ['vets', 'Veterans'], ['recent', 'New']].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 
 // ---------- sign-in ----------
 const dSign = $('#dSign');

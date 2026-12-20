@@ -132,7 +132,9 @@ header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:
 .src a>*{min-width:0;overflow-wrap:anywhere}
 .src a small{color:var(--mute)}
 .tabs{display:flex;gap:6px;margin:12px 0}
-.tabs button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600}
+.tabs button{flex:1;min-height:44px;padding:0 4px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.repbar{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;margin:0 0 4px;padding:0 14px;border:1px solid var(--gold);border-radius:12px;background:var(--gold);color:#2a2104;font:inherit;font-weight:600;font-size:15px;text-align:left}
+.repbar small{margin-left:auto;font-weight:600}
 .tabs button.on{background:var(--ever);color:#fff;border-color:var(--ever)}
 .peekline{display:none}
 @media(max-width:899px){.sheet:not(.open) .sh>*:not(.top){visibility:hidden}}
@@ -229,6 +231,6 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
