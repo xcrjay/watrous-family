@@ -208,11 +208,27 @@ dialog p{color:var(--mute);margin:0 0 14px}
 </style>
 <dialog id="dLink"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="lkTitle">Add a link</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div>
 <div id="lkBody"></div><div class="msg" id="lkMsg"></div></dialog>
+<style>
+.rep{border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:15px}
+.rep.done{border-left-color:var(--grey);opacity:.75}
+.rep b{display:block;font-size:15px}
+.rep .meta{color:var(--mute);font-size:13px;margin-top:4px}
+.rep p{margin:6px 0 0;white-space:pre-wrap}
+.rep .row{margin-top:10px}
+.rep .row button{min-height:38px;padding:0 12px;font-size:14px}
+#repSec .act{margin-top:12px}
+</style>
+<dialog id="dRep"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="rpTitle">Report something that doesn’t line up</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div>
+<p>Tell Jason what your own research shows. Nothing on the tree changes until it’s checked.</p>
+<form id="fRep"><label class="fld"><span>What doesn’t line up?</span><select id="rpSubject"></select></label>
+<label class="fld"><span>What do your findings show?</span><textarea id="rpBody" required placeholder="e.g. His headstone and the 1900 census both give 1877, not 1875."></textarea></label>
+<label class="fld"><span>Where did you find it? (optional)</span><input id="rpSource" maxlength="400" placeholder="A record, a link, a family bible, who told you"></label>
+<div class="row"><button class="act" type="submit">Send to Jason</button><button class="act g" type="button" data-close>Cancel</button></div><div class="msg" id="rpMsg"></div></form></dialog>
 <dialog id="dPath"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="pTitle">How you’re connected</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div><p id="pSub" style="margin:6px 0 0"></p><div id="pBody"></div></dialog>
 
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

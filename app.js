@@ -167,16 +167,18 @@ async function show(id, open) {
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
    <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.filter(x => !isEx(id, x)).length > 1 ? 'Spouses' : 'Spouse', sp.filter(x => !isEx(id, x)))}${rl('Former spouse (divorced)', sp.filter(x => isEx(id, x)))}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}${me?.role === 'admin' ? '<button class="act g" id="addLink">Add a link</button>' : ''}</div>
    <div class="sec src"><h3>Sources</h3>${src}</div>
+   <div class="sec" id="repSec" hidden></div>
    <div class="sec" id="histSec" hidden><h3>Change history</h3><div class="hist"></div></div>`;
   $('#sheet').scrollTop = 0;
   if (open) $('#sheet').classList.add('open');
-  const [r1, r2] = await Promise.all([
+  const [r1, r2, r3] = await Promise.all([
     sb.from('revisions').select('*').eq('person_id', id).order('created_at', { ascending: false }),
-    sb.from('media').select('*').eq('person_id', id).order('created_at', { ascending: true })
+    sb.from('media').select('*').eq('person_id', id).order('created_at', { ascending: true }),
+    me ? sb.from('reports').select('*').eq('person_id', id).order('created_at', { ascending: false }) : Promise.resolve({ data: [] })
   ]);
   if (sel !== id) return;
-  revs = r1.data || []; media = r2.data || [];
-  renderStory(p); renderPhotos(p); renderHistory();
+  revs = r1.data || []; media = r2.data || []; reports = r3.data || [];
+  renderStory(p); renderPhotos(p); renderReports(p); renderHistory();
 }
 function renderStory(p) {
   const s = revs[0];
@@ -240,6 +242,15 @@ async function lists(tab) {
     if (browse !== 'recent') return;
     $('#sh').innerHTML = head(tab, L.length ? 'The newest stories and photos from the family' : 'Nothing added yet. Stories and photos will show here.') +
       `<div class="rl">${L.map(r => `<button data-go="${esc(r.person_id)}"><b>${esc(P[r.person_id].name)}</b><small>${esc((r.author_name || r.author_email).split('@')[0])} ${r.what === 'added a photo of' ? '📷' : '✎'} ${when(r.created_at)}</small></button>`).join('')}</div>`;
+  } else if (tab === 'reports') {
+    $('#sh').innerHTML = head(tab, 'Loading…');
+    const { data } = await sb.from('reports').select('*').order('status').order('created_at', { ascending: false }).limit(100);
+    const L = (data || []).filter(r => P[r.person_id]);
+    if (browse !== 'reports') return;
+    const open = L.filter(r => r.status === 'open');
+    openReps = open.length;
+    $('#sh').innerHTML = head(tab, L.length ? `${open.length} open · ${L.length - open.length} closed` : 'Nothing reported yet. Family members can flag anything that doesn’t match their own research.')
+      + `<div class="rl">${L.map(r => `<button data-go="${esc(r.person_id)}"><b>${esc(P[r.person_id].name)}</b><small>${r.status === 'open' ? '● ' : ''}${esc(r.subject)} · ${esc((r.author_name || r.author_email).split('@')[0])} · ${when(r.created_at)}</small></button>`).join('')}</div>`;
   } else {
     const L = tab === 'notable' ? ids.filter(i => P[i].color === 'purple') : tab === 'vets' ? ids.filter(i => P[i].mil?.length) : [...ids].sort((a, b) => P[a].name.localeCompare(P[b].name));
     $('#sh').innerHTML = head(tab, `${L.length} people · tap one to see them in the tree`) +
@@ -248,7 +259,7 @@ async function lists(tab) {
   $('#sheet').scrollTop = 0; $('#sheet').classList.add('open');
 }
 const head = (tab, sub) => `<div class="top"><h2>Browse the family</h2><div class="relt">${esc(sub)}</div></div>
-  <div class="tabs">${[['all', 'Everyone'], ['notable', 'Notable'], ['vets', 'Veterans'], ['recent', 'New']].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  <div class="tabs">${[['all', 'Everyone'], ['notable', 'Notable'], ['vets', 'Veterans'], ['recent', 'New'], ...(me ? [['reports', 'Reports' + (openReps ? ' (' + openReps + ')' : '')]] : [])].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 
 // ---------- sign-in ----------
 const dSign = $('#dSign');
@@ -293,6 +304,8 @@ $('#sh').addEventListener('click', async e => {
   if (e.target.closest('#editStory')) { $('#stTitle').textContent = P[sel].name + '’s story'; $('#stBody').value = revs[0]?.body || ''; $('#stMsg').textContent = ''; $('#dStory').showModal(); return; }
   if (e.target.closest('#addPhoto')) { $('#fPhoto').reset(); $('#phMsg').textContent = ''; $('#dPhoto').showModal(); return; }
   if (e.target.closest('#addLink')) { openLink(sel); return; }
+  if (e.target.closest('#repBtn')) { openRep(sel); return; }
+  const cr = e.target.closest('[data-close-rep]'); if (cr) { cr.disabled = true; await closeRep(cr.dataset.closeRep, cr.dataset.as); return; }
   const r = e.target.closest('[data-restore]');
   if (r) { const old = revs.find(x => x.id == r.dataset.restore); if (old) { await saveStory(old.body); } return; }
   const u = e.target.closest('[data-unremove]');
@@ -369,6 +382,51 @@ $('#mList').addEventListener('click', async e => {
   const b = e.target.closest('[data-rm]'); if (b) { await sb.from('members').delete().eq('email', b.dataset.rm); openAdmin(); return; }
   if (e.target.closest('#signOut')) { $('#dAdmin').close(); await sb.auth.signOut(); await restart(); }
 });
+
+// ---------- discrepancy reports ----------
+let reports = [], openReps = 0;
+function repSubjects(id) {
+  const p = P[id], out = ['His or her name', ...(p.info || []).map(x => x.length > 60 ? x.slice(0, 57) + '…' : x)];
+  const nm = x => P[x] ? P[x].name : null;
+  vis(p.par).forEach(x => out.push(`Parent: ${nm(x)}`));
+  vis(p.sp).forEach(x => out.push(`${isEx(id, x) ? 'Former spouse' : 'Spouse'}: ${nm(x)}`));
+  vis(p.kids).forEach(x => out.push(`Child: ${nm(x)}`));
+  [...new Set(vis(p.par).flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x]).forEach(x => out.push(`Brother or sister: ${nm(x)}`));
+  out.push('A missing person or link', 'Something else');
+  return out;
+}
+function renderReports(p) {
+  const sec = $('#repSec'); if (!sec) return;
+  const open = reports.filter(r => r.status === 'open'), done = reports.filter(r => r.status !== 'open');
+  const box = r => `<div class="rep ${r.status === 'open' ? '' : 'done'}"><b>${esc(r.subject)}</b>
+    <div class="meta">${esc(r.author_name || r.author_email)} · ${when(r.created_at)}${r.status === 'open' ? '' : ' · ' + (r.status === 'resolved' ? 'Fixed' : 'Left as it was')}</div>
+    <p>${esc(r.body)}</p>${r.source ? `<div class="meta">Source: ${esc(r.source)}</div>` : ''}
+    ${r.note ? `<div class="meta">Jason: ${esc(r.note)}</div>` : ''}
+    ${r.status === 'open' && me?.role === 'admin' ? `<div class="row"><button class="act" data-close-rep="${r.id}" data-as="resolved" style="margin:0">Fixed it</button><button class="act g" data-close-rep="${r.id}" data-as="declined" style="margin:0">Leave as is</button></div>` : ''}</div>`;
+  sec.innerHTML = `<h3>Reported discrepancies${open.length ? ` <span class="chip l">${open.length} open</span>` : ''}</h3>`
+    + (reports.length ? open.map(box).join('') + done.map(box).join('') : `<div class="story">Nothing reported. If something here doesn’t match your own research, say so and Jason will check it.</div>`)
+    + (me ? `<button class="act g" id="repBtn">Report something that doesn’t line up</button>` : '');
+  sec.hidden = !me && !reports.length;
+}
+function openRep(id) {
+  $('#rpTitle').textContent = `Something wrong about ${P[id].name}?`;
+  $('#fRep').reset(); $('#rpMsg').textContent = '';
+  $('#rpSubject').innerHTML = repSubjects(id).map(x => `<option>${esc(x)}</option>`).join('');
+  $('#dRep').showModal();
+}
+$('#fRep').onsubmit = async e => {
+  e.preventDefault();
+  $('#rpMsg').className = 'msg'; $('#rpMsg').textContent = 'Sending…';
+  const { error } = await sb.from('reports').insert({
+    person_id: sel, subject: $('#rpSubject').value, body: $('#rpBody').value.trim(),
+    source: $('#rpSource').value.trim() || null, author_name: me.name || null });
+  if (error) { $('#rpMsg').className = 'msg err'; $('#rpMsg').textContent = 'Could not send: ' + error.message; return; }
+  $('#dRep').close(); show(sel);
+};
+async function closeRep(id, as) {
+  await sb.from('reports').update({ status: as, closed_at: new Date().toISOString(), closed_by: user.email.toLowerCase() }).eq('id', id);
+  show(sel);
+}
 
 // ---------- add a link ----------
 const KIND = {
@@ -515,6 +573,7 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h
 async function restart() {
   await refreshAuth();
   await loadPeople();
+  if (me) { const { count } = await sb.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'open'); openReps = count || 0; }
   const h = location.hash.slice(1), start = P[h] ? h : HOME;
   buildTree(start); show(start);
 }
