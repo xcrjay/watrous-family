@@ -165,7 +165,7 @@ async function show(id, open) {
    ${connBox(id)}
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
-   <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.filter(x => !isEx(id, x)).length > 1 ? 'Spouses' : 'Spouse', sp.filter(x => !isEx(id, x)))}${rl('Former spouse (divorced)', sp.filter(x => isEx(id, x)))}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}</div>
+   <div class="sec rl"><h3>Family</h3>${rl('Parents', par)}${rl(sp.filter(x => !isEx(id, x)).length > 1 ? 'Spouses' : 'Spouse', sp.filter(x => !isEx(id, x)))}${rl('Former spouse (divorced)', sp.filter(x => isEx(id, x)))}${rl('Children', kids)}${rl('Siblings', sib)}${!(par.length + sp.length + kids.length + sib.length) ? '<p style="color:var(--mute)">No relatives linked yet.</p>' : ''}${me?.role === 'admin' ? '<button class="act g" id="addLink">Add a link</button>' : ''}</div>
    <div class="sec src"><h3>Sources</h3>${src}</div>
    <div class="sec" id="histSec" hidden><h3>Change history</h3><div class="hist"></div></div>`;
   $('#sheet').scrollTop = 0;
@@ -292,6 +292,7 @@ $('#sh').addEventListener('click', async e => {
   const t = e.target.closest('[data-tab]'); if (t) { lists(t.dataset.tab); return; }
   if (e.target.closest('#editStory')) { $('#stTitle').textContent = P[sel].name + '’s story'; $('#stBody').value = revs[0]?.body || ''; $('#stMsg').textContent = ''; $('#dStory').showModal(); return; }
   if (e.target.closest('#addPhoto')) { $('#fPhoto').reset(); $('#phMsg').textContent = ''; $('#dPhoto').showModal(); return; }
+  if (e.target.closest('#addLink')) { openLink(sel); return; }
   const r = e.target.closest('[data-restore]');
   if (r) { const old = revs.find(x => x.id == r.dataset.restore); if (old) { await saveStory(old.body); } return; }
   const u = e.target.closest('[data-unremove]');
@@ -367,6 +368,126 @@ $('#mList').addEventListener('click', async e => {
   const iv = e.target.closest('[data-inv]'); if (iv) { iv.disabled = true; await invite(iv.dataset.inv); iv.disabled = false; return; }
   const b = e.target.closest('[data-rm]'); if (b) { await sb.from('members').delete().eq('email', b.dataset.rm); openAdmin(); return; }
   if (e.target.closest('#signOut')) { $('#dAdmin').close(); await sb.auth.signOut(); await restart(); }
+});
+
+// ---------- add a link ----------
+const KIND = {
+  parent:  { t:'Parent',            blurb:p=>`Add a parent of ${first(p)}`,                        head:'Parents already on the tree',              get:a=>vis(P[a].par) },
+  spouse:  { t:'Husband or wife',   blurb:p=>`Add someone ${first(p)} married`,                    head:'Husbands and wives already on the tree',   get:a=>vis(P[a].sp) },
+  child:   { t:'Child',             blurb:p=>`Add one of ${first(p)}’s children`,                  head:'Children already on the tree',             get:a=>vis(P[a].kids) },
+  sibling: { t:'Brother or sister', blurb:p=>`Add one of ${first(p)}’s brothers or sisters`,       head:'Brothers and sisters already on the tree', get:a=>[...new Set(vis(P[a].par).flatMap(x=>P[x].kids||[]))].filter(x=>x!==a&&P[x]) }
+};
+let lk = {};
+function fillPlist() { if (plistDone) return; $('#plist').innerHTML = [...ids].sort((a,b)=>P[a].name.localeCompare(P[b].name)).map(i=>`<option value="${esc(plabel(i))}">`).join(''); plistDone = true; }
+function openLink(anchor) { lk = { anchor }; $('#lkMsg').textContent = ''; lkStep1(); $('#dLink').showModal(); }
+
+function lkStep1() {
+  const p = P[lk.anchor];
+  $('#lkTitle').textContent = `Add a link to ${p.name}`;
+  const noPar = !vis(p.par).length;
+  $('#lkBody').innerHTML = `<p>What kind of connection are you adding?</p><div class="opts">` +
+    Object.entries(KIND).map(([k, v]) => {
+      const off = k === 'sibling' && noPar;
+      return `<button type="button" data-kind="${k}"${off ? ' disabled style="opacity:.45"' : ''}><b>${esc(v.t)}</b><small>${off ? `Add a parent for ${esc(first(p))} first — brothers and sisters are linked through their parents.` : esc(v.blurb(p))}</small></button>`;
+    }).join('') + `</div>`;
+}
+
+function lkStep2(kind) {
+  lk.kind = kind; lk.target = null; lk.fresh = null;
+  const p = P[lk.anchor], v = KIND[kind];
+  fillPlist();
+  $('#lkMsg').textContent = '';
+  $('#lkBody').innerHTML = `<p>${esc(v.blurb(p))}.</p>
+   <label class="fld"><span>Already on the tree? Start typing their name</span><input id="lkFind" list="plist" autocomplete="off" placeholder="Search the tree…"></label>
+   <h4>Or add someone new</h4>
+   <label class="fld"><span>Full name</span><input id="lkName" maxlength="120" autocomplete="off"></label>
+   <label class="fld"><span>Years or a note (optional)</span><input id="lkInfo" maxlength="200" autocomplete="off" placeholder="e.g. 1948–2012, or b. Salem, NY"></label>
+   <label class="fld"><span>Man or woman</span><select id="lkSex"><option value="">Not sure</option><option value="M">Man</option><option value="F">Woman</option></select></label>
+   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:15px"><input id="lkLiving" type="checkbox" checked style="width:22px;height:22px"> Still living — hidden from anyone not signed in</label>
+   <div class="row"><button class="act" type="button" id="lkNext">Next</button><button class="act g" type="button" id="lkBack">Back</button></div>`;
+}
+
+function lkStep3() {
+  const p = P[lk.anchor], v = KIND[lk.kind], have = v.get(lk.anchor);
+  const nm = lk.fresh ? lk.fresh.name : P[lk.target].name;
+  const sub = lk.fresh ? (lk.fresh.info || 'New — not on the tree yet') : (yrs(P[lk.target]) || relOf(lk.target) || '');
+  const sp = lk.kind === 'child' ? vis(p.sp).filter(x => !isEx(lk.anchor, x)) : [];
+  $('#lkMsg').textContent = '';
+  $('#lkBody').innerHTML =
+    `<div class="warn">Before saving, check this isn’t someone already on the list below under another name — “Rob” and “Robert” are the same man.</div>
+     <h4>${esc(v.head)}</h4>
+     <div class="who">${have.length ? have.map(x => `<div><b>${esc(P[x].name)}</b><small>${esc(yrs(P[x]) || relOf(x) || '')}</small></div>`).join('') : '<div><small style="color:var(--mute)">None yet.</small></div>'}
+      <div class="isnew"><b>${esc(nm)}</b><small>${esc(sub)}</small><small style="margin-top:4px">Being added now</small></div></div>`
+    + (sp.length === 1 ? `<label style="display:flex;gap:10px;align-items:center;margin:14px 0;font-size:15px"><input id="lkAlso" type="checkbox" checked style="width:22px;height:22px"> ${esc(P[sp[0]].name)} is the other parent</label>` : '')
+    + `<div class="row"><button class="act" type="button" id="lkSave">Save this link</button><button class="act g" type="button" id="lkBack2">Back</button></div>`;
+  lk.spOpt = sp.length === 1 ? sp[0] : null;
+}
+
+function lkCollect() {
+  const find = ($('#lkFind').value || '').trim();
+  const name = ($('#lkName').value || '').trim();
+  const bad = t => { $('#lkMsg').className = 'msg err'; $('#lkMsg').textContent = t; return false; };
+  if (find && name) return bad('Pick someone from the tree or add someone new, not both.');
+  if (!find && !name) return bad('Either pick someone from the tree or type a name for someone new.');
+  if (find) {
+    const pid = pidFrom(find);
+    if (!pid) return bad('Pick the person from the list exactly as it appears.');
+    if (pid === lk.anchor) return bad('That is the same person.');
+    if (lk.kind === 'sibling' && vis(P[pid].par).length) return bad(`${P[pid].name} already has parents on the tree. If they are the same parents, the two are already brothers and sisters.`);
+    lk.target = pid; lk.fresh = null;
+  } else {
+    lk.target = null;
+    lk.fresh = { name, info: ($('#lkInfo').value || '').trim(), sex: $('#lkSex').value || null, living: $('#lkLiving').checked };
+  }
+  return true;
+}
+
+async function lkSave() {
+  const A = lk.anchor, kind = lk.kind;
+  $('#lkMsg').className = 'msg'; $('#lkMsg').textContent = 'Saving…';
+  try {
+    let B = lk.target;
+    if (lk.fresh) {
+      B = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      const info = []; if (lk.fresh.info) info.push(lk.fresh.info);
+      info.push(`Added by ${me.name || user.email} · not yet checked`);
+      const row = { id: B, name: lk.fresh.name, rel: '', info, links: [], color: 'gray', hollow: false, living: lk.fresh.living, sex: lk.fresh.sex, par: [], sp: [], kids: [] };
+      const { error } = await sb.from('people').insert(row); if (error) throw error;
+      P[B] = row; ids.push(B);
+    }
+    const patch = {};
+    const put = (id, f, val) => { const cur = patch[id]?.[f] || (P[id][f] || []).slice(); if (!cur.includes(val)) cur.push(val); (patch[id] ||= {})[f] = cur; };
+    if (kind === 'parent')  { put(A, 'par', B);  put(B, 'kids', A); }
+    if (kind === 'spouse')  { put(A, 'sp', B);   put(B, 'sp', A); }
+    if (kind === 'child')   { put(A, 'kids', B); put(B, 'par', A);
+      if (lk.spOpt && $('#lkAlso')?.checked) { put(lk.spOpt, 'kids', B); put(B, 'par', lk.spOpt); } }
+    if (kind === 'sibling') { for (const pa of vis(P[A].par)) { put(pa, 'kids', B); put(B, 'par', pa); } }
+    for (const [id, fields] of Object.entries(patch)) { const { error } = await sb.from('people').update(fields).eq('id', id); if (error) throw error; }
+    await sb.from('people_log').insert({ person_id: B, anchor_id: A, kind, action: lk.fresh ? 'add' : 'link', author_name: me.name || null, detail: { name: P[B]?.name || lk.fresh?.name } });
+
+    $('#dLink').close();
+    plistDone = false;
+    await loadPeople();
+    G = gender();
+    if (lk.fresh && P[B] && !P[B].rel) {
+      const svV = VIEW, svU = upCache; VIEW = JASON; upCache = null; relCache = {};
+      const r = blood(B) || '';
+      VIEW = svV; upCache = svU; relCache = {};
+      if (r && r !== 'You') { await sb.from('people').update({ rel: r }).eq('id', B); P[B].rel = r; }
+    }
+    buildTree(A); show(A, true);
+  } catch (err) {
+    $('#lkMsg').className = 'msg err';
+    $('#lkMsg').textContent = 'Could not save: ' + (err.message || err);
+  }
+}
+
+$('#lkBody').addEventListener('click', e => {
+  const k = e.target.closest('[data-kind]'); if (k) { lkStep2(k.dataset.kind); return; }
+  if (e.target.closest('#lkBack')) { lkStep1(); return; }
+  if (e.target.closest('#lkBack2')) { lkStep2(lk.kind); return; }
+  if (e.target.closest('#lkNext')) { if (lkCollect()) lkStep3(); return; }
+  if (e.target.closest('#lkSave')) { e.target.closest('#lkSave').disabled = true; lkSave(); return; }
 });
 
 // ---------- controls ----------

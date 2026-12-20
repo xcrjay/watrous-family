@@ -193,11 +193,26 @@ dialog p{color:var(--mute);margin:0 0 14px}
 .pc2.end{outline:3px solid var(--gold)}
 .conn{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px}
 </style>
+<style>
+#dLink .opts{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+#dLink .opts button{text-align:left;border:1px solid var(--line);background:none;border-radius:12px;padding:12px 14px;color:var(--ink);font:inherit;min-height:56px}
+#dLink .opts button b{display:block;font-size:16px}
+#dLink .opts button small{color:var(--mute)}
+#dLink .who{display:flex;flex-direction:column;border-bottom:1px solid var(--line)}
+#dLink .who>div{padding:9px 0;border-top:1px solid var(--line)}
+#dLink .who b{display:block;font-size:15px}
+#dLink .who small{color:var(--mute);font-size:13px}
+#dLink .who .isnew{background:var(--soft);border-radius:10px;padding:10px;border:0;margin-top:8px}
+#dLink .warn{background:var(--gold);color:#2a2104;border-radius:12px;padding:12px 14px;font-size:15px;margin:12px 0}
+#dLink h4{margin:14px 0 2px;font-size:14px;color:var(--mute);font-weight:600}
+</style>
+<dialog id="dLink"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="lkTitle">Add a link</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div>
+<div id="lkBody"></div><div class="msg" id="lkMsg"></div></dialog>
 <dialog id="dPath"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="pTitle">How you’re connected</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div><p id="pSub" style="margin:6px 0 0"></p><div id="pBody"></div></dialog>
 
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
