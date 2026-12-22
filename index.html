@@ -47,12 +47,13 @@ header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:
 .treewrap{flex:1;position:relative;min-height:0;background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.7),rgba(255,255,255,0) 68%),url(img/bg-light.svg) 0 0/180px 180px,#e7efe9}
 @media (prefers-color-scheme:dark){.treewrap{background:radial-gradient(ellipse at 50% 38%,rgba(52,92,72,.35),rgba(0,0,0,0) 70%),url(img/bg-dark.svg) 0 0/180px 180px,#0d1410}}
 :root[data-theme=light] .treewrap{background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.7),rgba(255,255,255,0) 68%),url(img/bg-light.svg) 0 0/180px 180px,#e7efe9}
+#backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #FamilyChart{position:absolute;inset:0;height:auto;max-height:none;background:transparent!important;color:light-dark(#6c8c7a,#7ea592);--background-color:transparent}
 #FamilyChart svg{background:transparent!important}
-#FamilyChart .link{stroke-width:2px;stroke:light-dark(#6f8f7d,#86ab97)}
+#FamilyChart .link{stroke-width:2px;stroke:light-dark(#4f7361,#97bba7)}
 #FamilyChart .link.ex{stroke-dasharray:7 6}
 #FamilyChart .f3-toggle-div{display:none!important}
-#FamilyChart path.xlink{stroke-width:2px;stroke:light-dark(#6f8f7d,#86ab97);fill:none}
+#FamilyChart path.xlink{stroke-width:2px;stroke:light-dark(#4f7361,#97bba7);fill:none}
 #FamilyChart .link.f3-path-to-main{stroke:var(--gold);stroke-width:4px}
 .f3 div.card{cursor:pointer}
 .f3 div.card .card-inner{background:none!important;box-shadow:none!important;border:0!important;width:auto!important;height:auto!important;padding:0!important}
@@ -87,6 +88,7 @@ header{background:var(--ever);color:#eef4ef;display:flex;align-items:center;gap:
 </style>
 <div class="main">
  <div class="treewrap">
+  <canvas id="backdrop" aria-hidden="true"></canvas>
   <div id="FamilyChart" class="f3"></div>
   <div class="legend"><span><i style="background:var(--blue)"></i>Direct ancestor</span><span><i style="background:var(--purple)"></i>Notable</span><span><i style="background:var(--grey)"></i>Relative</span><span><i style="border:2px dashed var(--grey)"></i>Probable</span></div>
   <div class="toast" id="toast">Tap anyone to bring their family into view</div>
@@ -231,6 +233,7 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="app.js?v=21"></script>
+<script src="bg.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

@@ -554,7 +554,7 @@ $('#grab').onclick = () => $('#sheet').classList.toggle('open');
 $('#sh').addEventListener('click', e => { if (innerWidth < 900 && e.target.closest('.top')) $('#sheet').classList.toggle('open'); }, true);
 $('#meBtn').onclick = () => go(HOME);
 $('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
-const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro); upd({ tree_position: 'fit' }); };
+const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro); Backdrop.to(anc); upd({ tree_position: 'fit' }); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro);
 $('#pu').onclick = () => depth(anc, pro - 1); $('#pd').onclick = () => depth(anc, pro + 1);
 $('#fit').onclick = () => upd({ tree_position: 'fit' });
@@ -571,6 +571,7 @@ setTimeout(hideToast, 6000);
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h] && h !== sel) go(h); });
 
 // ---------- start ----------
+Backdrop.start($('#backdrop'), anc);
 async function restart() {
   await refreshAuth();
   await loadPeople();
