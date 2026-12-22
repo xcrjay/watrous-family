@@ -10,7 +10,7 @@ const Backdrop = (() => {
   const DARK = { sky:'#0d1512', sky2:'#15201b', far:'#14201a', mid:'#182720', near:'#1c2f26', turf:'#20372c', soil:'#25241c', soil2:'#2e2b20',
     leafA:'#1f3a2d', leafB:'#274636', leafC:'#315341', bark:'#3d362a', nut:'#6d5529', nut2:'#816736', cup:'#4c3e27', sea:'#122329', sea2:'#162b32', sea3:'#1a343c',
     wall:'#3b3d36', roof:'#4d352e', stone:'#33382f', cliff:'#34382f', sail:'#4d5249', hull:'#3b3125', field:'#2a2f1f', fall:'#4a3a21', wash:'rgba(10,16,13,.2)' };
-  let cv, c, c0, off, W = 0, H = 0, D = 1, C = LIGHT, w = .5, z = .1, goal = .1, raf = 0;
+  let cv, c, c0, c1, off, W = 0, H = 0, D = 1, C = LIGHT, w = .5, z = .1, goal = .1, raf = 0;
   const still = matchMedia('(prefers-reduced-motion:reduce)'), night = matchMedia('(prefers-color-scheme:dark)');
   const noise = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -108,22 +108,46 @@ const Backdrop = (() => {
     const inn = last ? 6 : i, out = last ? 5 : i + 1;
     const A = scenes[inn].anchor(), F = last ? scenes[6].focus() : scenes[out].focus();
     const s = Math.pow(R, 1 - f), q = (s - 1) / (R - 1), t = [q * (A[0] - R * F[0]), q * (A[1] - R * F[1])];
-    let a = Math.max(0, Math.min(1, (f - .15) / .55)); a = a * a * (3 - 2 * a);
-    if (a < 1) { const k = s / R; put(inn, k, F[0] * s + t[0] - A[0] * k, F[1] * s + t[1] - A[1] * k, 1); }
-    if (a >= 1) put(out, s, t[0], t[1], 1);
-    else if (a > 0) { off.width = cv.width; off.height = cv.height; c = off.getContext('2d'); put(out, s, t[0], t[1], 1); c = c0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = a; c.drawImage(off, 0, 0); c.globalAlpha = 1; }
+    // the wider view is already there; the closer one shrinks into its place, its edges melting away
+    const g = Math.max(0, (f - .12) / .88), k = s / R, fx = F[0] * s + t[0], fy = F[1] * s + t[1];
+    if (g > 0) put(out, s, t[0], t[1], 1);
+    if (g < 1) {
+      if (g > 0) { c = c1; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, off.width, off.height); }
+      put(inn, k, fx - A[0] * k, fy - A[1] * k, 1);
+      if (g > 0) {
+        const far = Math.hypot(w + Math.abs(fx), .5 + Math.abs(fy)), r = far * 2.3 * Math.pow(1 - g, 1.7) + .02;
+        const X = D * (W / 2 + fx * H), Y = D * (H / 2 + fy * H), m = c.createRadialGradient(X, Y, 0, X, Y, r * H * D);
+        for (let j = 0; j <= 8; j++) { const e = j / 8; m.addColorStop(.42 + .58 * e, `rgba(0,0,0,${1 - e * e * (3 - 2 * e)})`); }
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.fillStyle = m; c.fillRect(0, 0, off.width, off.height); c.globalCompositeOperation = 'source-over';
+        c = c0; c.setTransform(1, 0, 0, 1, 0, 0); const l = Math.max(0, (g - .55) / .45); c.globalAlpha = 1 - l * l * (3 - 2 * l); c.drawImage(off, 0, 0); c.globalAlpha = 1;
+      }
+    }
     c.setTransform(1, 0, 0, 1, 0, 0); rect(0, 0, cv.width, cv.height, C.wash);
   }
   function theme() { const t = document.documentElement.dataset.theme; C = (t ? t === 'dark' : night.matches) ? DARK : LIGHT; paint(); }
-  function size() { const b = cv.parentElement; W = b.clientWidth; H = b.clientHeight; D = Math.min(devicePixelRatio || 1, W * H > 9e5 ? 1.25 : 2); w = W / H / 2; cv.width = W * D; cv.height = H * D; paint(); }
-  function to(g) {
-    goal = REST[Math.max(1, Math.min(14, g))]; cancelAnimationFrame(raf);
-    if (still.matches) { z = goal; return paint(); }
-    const from = z, span = goal - from, ms = Math.min(3200, 700 + 900 * Math.abs(span)), t0 = performance.now();
-    const step = now => { const t = Math.min(1, Math.max(0, (now - t0) / ms)); z = t === 1 ? goal : from + span * (t * t * (3 - 2 * t)); paint(); if (t < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
+  function size() { const b = cv.parentElement; W = b.clientWidth; H = b.clientHeight; D = Math.min(devicePixelRatio || 1, W * H > 9e5 ? 1.25 : 2); w = W / H / 2; cv.width = off.width = W * D; cv.height = off.height = H * D; paint(); }
+  // eases off gently, keeps its pace when tapped again mid-way, and waits rather than skips if the page is busy
+  let v = 0, last = 0, running = false;
+  const EASE = .62, TOP = .8;                       // seconds to settle; most views passed per second
+  function step(now) {
+    const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)); last = now;
+    const o = 2 / EASE, x = o * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), d = Math.max(-TOP * EASE, Math.min(TOP * EASE, z - goal)), aim = z - d, h = (v + o * d) * dt;
+    v = (v - o * h) * e; z = aim + (d + h) * e;
+    if (Math.abs(z - goal) < .0008 && Math.abs(v) < .004) { z = goal; v = 0; running = false; } else raf = requestAnimationFrame(step);
+    paint();
   }
-  function start(el, g) { cv = el; c = c0 = cv.getContext('2d'); off = document.createElement('canvas'); z = goal = REST[g]; new ResizeObserver(size).observe(cv.parentElement); size(); theme();
+  function dissolve() {                             // for devices set to reduce motion: a slow fade, no zoom
+    const old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
+    z = goal; let q = 0, l = performance.now(); cancelAnimationFrame(raf);
+    const fade = n => { q = Math.min(1, q + Math.min(34, Math.max(1, n - l)) / 1100); l = n; paint(); c.globalAlpha = 1 - q * q * (3 - 2 * q); c.drawImage(old, 0, 0, cv.width, cv.height); c.globalAlpha = 1; if (q < 1) raf = requestAnimationFrame(fade); };
+    raf = requestAnimationFrame(fade);
+  }
+  function to(g) {
+    const n = REST[Math.max(1, Math.min(14, g))]; if (n === goal) return; goal = n;
+    if (still.matches) return dissolve();
+    if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(step); }
+  }
+  function start(el, g) { cv = el; c = c0 = cv.getContext('2d'); off = document.createElement('canvas'); c1 = off.getContext('2d'); z = goal = REST[g]; new ResizeObserver(size).observe(cv.parentElement); size(); theme();
     night.addEventListener('change', theme); new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); }
-  return { start, to, at: v => { cancelAnimationFrame(raf); z = v; paint(); } };
+  return { start, to, z: () => z, at: n => { cancelAnimationFrame(raf); running = false; v = 0; z = goal = n; paint(); } };
 })();
