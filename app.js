@@ -146,7 +146,7 @@ function buildTree(main) {
 }
 function go(id, fromTree) {
   if (!P[id]) return;
-  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); }
+  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); pills(); }
   show(id, !fromTree);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   hideToast();
@@ -552,10 +552,32 @@ $('#lkBody').addEventListener('click', e => {
 // ---------- controls ----------
 $('#grab').onclick = () => $('#sheet').classList.toggle('open');
 $('#sh').addEventListener('click', e => { if (innerWidth < 900 && e.target.closest('.top')) $('#sheet').classList.toggle('open'); }, true);
-$('#meBtn').onclick = () => go(HOME);
+$('#meBtn').onclick = () => { go(HOME); if (anc > 14) depth(2, pro); else upd({ tree_position: 'main_to_middle' }); };
 $('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
-const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro); caption(); Backdrop.to(anc); upd({ tree_position: 'fit' }); };
-$('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro);
+// how many generations we have above someone
+function topOf(id) {
+  let row = [id], seen = new Set(row), g = 0;
+  for (;;) { row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); if (!row.length) return g; row.forEach(x => seen.add(x)); g++; }
+}
+// Show the whole tree while its cards can still be read. Past that, frame the oldest people on show instead.
+function frameTree() {
+  const svg = $('#FamilyChart svg.main_svg'), tree = chart.store.getTree(), box = svg.getBoundingClientRect(), phone = innerWidth < 900;
+  if (Math.min(box.width / tree.dim.width, box.height / tree.dim.height) > (phone ? .3 : .34)) return upd({ tree_position: 'fit' });
+  upd({ tree_position: 'inherit' });
+  const up = tree.data.filter(d => d.is_ancestry), high = Math.max(...up.map(d => d.depth)), row = up.filter(d => d.depth === high).map(d => d.x).sort((a, b) => a - b), k = phone ? .62 : .8, wide = (box.width - 60) / k - 220;
+  let best = [0, 0]; row.forEach((x, n) => { let m = n; while (m + 1 < row.length && row[m + 1] - x <= wide) m++; if (m - n + 1 > best[1] - best[0] || n === 0) best = [n, m + 1]; });
+  const seen = row.slice(...best), x = (seen[0] + seen[seen.length - 1]) / 2, y = up.find(d => d.depth === high).y;
+  f3.handlers.cardToMiddle({ datum: { x, y: box.height / 2 + k * y - box.height * .3 }, svg, svg_dim: box, scale: k, transition_time: 900 });
+}
+function pills() {
+  const top = topOf(chart.getMainDatum().id); $('#av').textContent = anc; $('#pv').textContent = pro;
+  $('#ad').disabled = $('#atop').disabled = anc >= top; $('#au').disabled = anc <= 1; $('#atop').title = `All the way up: ${top} generations`;
+}
+const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); caption(); Backdrop.to(anc); chart.updateTree({ tree_position: 'inherit' }); frameTree(); pills(); };
+$('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro); $('#atop').onclick = () => depth(99, pro);
+// press and hold to keep climbing
+for (const [b, d] of [['#au', -1], ['#ad', 1]]) { let t; const el = $(b), stop = () => clearTimeout(t), again = () => { if (el.disabled) return; depth(anc + d, pro); t = setTimeout(again, 700); };
+  el.addEventListener('pointerdown', () => { stop(); t = setTimeout(again, 800); }); for (const e of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(e, stop); }
 $('#pu').onclick = () => depth(anc, pro - 1); $('#pd').onclick = () => depth(anc, pro + 1);
 $('#fit').onclick = () => upd({ tree_position: 'fit' });
 const q = $('#q'), hits = $('#hits');
@@ -575,9 +597,10 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h
 let when0 = [], bigYear = '';
 function yearsUp(id) {
   const out = []; let row = [id], seen = new Set(row);
-  for (let g = 0; g <= 14 && row.length; g++) {
-    const ys = row.map(x => +(/\b(1[0-9]{3}|20\d\d)\b/.exec(yrs(P[x])) || [])[1]).filter(Boolean).sort((a, b) => a - b);
-    out[g] = ys.length ? ys[ys.length >> 1] : null;
+  let oldest = 9999;
+  for (let g = 0; row.length; g++) {
+    const ys = row.map(x => +(/\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(P[x])) || [])[1]).filter(Boolean).sort((a, b) => a - b);
+    out[g] = ys.length ? oldest = Math.min(oldest, ys[ys.length >> 1]) : null;       // each row back is never later than the one before it
     row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); row.forEach(x => seen.add(x));
   }
   return out;
@@ -595,8 +618,9 @@ function yearAt(z) { // the year for a point on the journey, between the generat
   for (let g = 1; g < when0.length; g++) { if (!when0[g]) continue; const r = Backdrop.rest(g); if (r <= z) a = [r, when0[g]]; else { b = [r, when0[g]]; break; } }
   if (!a || !b) return (a || b || [])[1]; return Math.round(a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]));
 }
-let zoomEl = null;
+let zoomEl = null, passing = false;
 function onMove(z, moving) {
+  if (moving && Math.abs(z - Backdrop.rest(anc)) > 2.5) { const y = yearAt(z), b = $('#place b'); if (y && b) { b.textContent = `Around ${near10(y)}`; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
   document.body.classList.toggle('changing', !!moving && Math.abs(z - Backdrop.rest(anc)) > .16);   // the cards step back while the scene changes
   if (document.body.classList.contains('opening')) {
     const y = yearAt(z); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y; return;
@@ -608,7 +632,7 @@ const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { re
 // The opening: fall forward from the oldest generation we know to the present, then the tree appears.
 function opened() { document.body.classList.remove('opening', 'flying'); }
 function fly(asked) {
-  let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y) top = g; });
+  let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y && g <= 14) top = g; });
   if (top < 3 || (Backdrop.quiet() && !asked)) return opened();
   document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * .8, opened);
 }
@@ -622,7 +646,7 @@ async function restart() {
   await loadPeople();
   if (me) { const { count } = await sb.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'open'); openReps = count || 0; }
   const h = location.hash.slice(1), start = P[h] ? h : HOME;
-  buildTree(start); show(start); caption();
+  buildTree(start); show(start); caption(); pills();
 }
 Promise.all([restart(), worldReady]).then(() => {
   let first = true; try { first = !sessionStorage.flown; sessionStorage.flown = 1; } catch (e) {}

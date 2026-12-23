@@ -1,7 +1,7 @@
 // The living view behind the tree. It draws the scenes from art.js with real light, weather, water and
 // depth, and pulls the camera back through them as you add generations. Use: Backdrop.to(generations)
 const Backdrop = (() => {
-  const LAST = 13;                                  // one scene for every generation, 1 to 14
+  const LAST = 36, CORE = 13;                       // one scene for every generation, 1 to 37. The first 14 are painted before the page opens, the rest after
   const { min, max, exp, abs, sin, cos, floor, hypot, PI } = Math;
   const rest = g => min(LAST, max(0, g - 1));
   const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => min(b, max(a, x)), ease = t => t * t * (3 - 2 * t), sm = (a, b, x) => ease(clamp((x - a) / (b - a)));
@@ -29,7 +29,30 @@ const Backdrop = (() => {
     now(5, { dim:.9, top:'#2f3f86', mid:'#e0705c', hor:'#ffcf78', sun:[-.46,.035,1.15], moon:[.7,-.4,.12], sunC:'#ffbe62', cloudA:'#ffb487', cloudB:'#74467a', cloud:.62, stars:.06, aur:0, fog:'#ffb27c', far:'#6c4a6c', midC:'#3b2c4c', near:'#171628', rays:1, shaft:.2, rough:1.2 }),   // open water
     now(6),
     now(6, { dim:.82, top:'#2f7fcf', mid:'#8fcdf0', hor:'#e9f8f0', sun:[.2,-.4,.85], moon:[-.8,-.4,0], sunC:'#fff4c8', cloudA:'#ffffff', cloudB:'#a7c4dc', cloud:.56, stars:0, fog:'#d8f2dc', far:'#8fc39a', midC:'#5ea35c', near:'#1c4a22', haze:[.5,.24,.02], rays:.6, shaft:.1, mist:.3, bow:1 }),   // spring, after rain
-    now(6, { dim:1, top:'#0b0a2c', mid:'#4a2f86', hor:'#f58fae', sun:[-.5,.14,.4], moon:[-.42,-.27,1.1], sunC:'#ff9fb4', cloudA:'#d59ae8', cloudB:'#241c52', cloud:.5, stars:.9, aur:.35, hz:.12, fog:'#8f78c4', far:'#4a3f84', midC:'#241f4a', near:'#090818', haze:[.45,.25,.03], rim:.5, rays:.4, shaft:0, mist:.6 })    // long ago
+    now(6, { dim:1, top:'#0b0a2c', mid:'#4a2f86', hor:'#f58fae', sun:[-.5,.14,.4], moon:[-.42,-.27,1.1], sunC:'#ff9fb4', cloudA:'#d59ae8', cloudB:'#241c52', cloud:.5, stars:.9, aur:.35, hz:.12, fog:'#8f78c4', far:'#4a3f84', midC:'#241f4a', near:'#090818', haze:[.45,.25,.03], rim:.5, rays:.4, shaft:0, mist:.6 }),   // long ago
+    now(6, { dim:.84, top:'#4f86bc', mid:'#f0c4a0', hor:'#ffe6b4', sun:[-.5,-.1,.9], moon:[-.8,-.4,0], sunC:'#ffe0a0', cloudA:'#fff0dc', cloudB:'#b89aa4', cloud:.5, stars:0, hz:.16, fog:'#ffdcb0', far:'#b8968c', midC:'#7a5a5c', near:'#2a1d24', rays:.7, shaft:.14, mist:.4 }),   // Tudor market
+    now(6, { dim:1, top:'#0a0c2e', mid:'#2c2f6e', hor:'#b0608a', sun:[-.5,.2,.15], moon:[-.5,-.3,1.15], sunC:'#ff9fb4', cloudA:'#8f8cd0', cloudB:'#15163c', cloud:.42, stars:1, hz:.16, fog:'#5d5a9a', far:'#3b3a72', midC:'#1f1f48', near:'#090a1c', rays:.4, shaft:0, mist:.4 }),   // lantern night
+    now(6, { dim:.82, top:'#3f8ccb', mid:'#a9d6e6', hor:'#fff0bc', sun:[-.42,-.24,1], moon:[-.8,-.4,0], sunC:'#fff0b0', cloudA:'#ffffff', cloudB:'#a9bfd4', cloud:.52, stars:0, hz:.15, fog:'#fbe9b0', far:'#a8b07a', midC:'#7f8a48', near:'#4a3312', rays:.7, shaft:.12, mist:.28 }),   // harvest
+    now(6, { dim:.92, top:'#33507e', mid:'#93aedb', hor:'#ffe0dc', sun:[-.5,.06,.45], moon:[-.8,-.4,0], sunC:'#ffd8c0', cloudA:'#f0f4ff', cloudB:'#6d82b0', cloud:.72, stars:0, hz:.15, fog:'#dbe6fb', far:'#a3b5dc', midC:'#6f84b4', near:'#2d3d66', rays:.3, shaft:0, mist:.5 }),   // the mill in snow
+    now(6, { dim:.88, top:'#3a3a80', mid:'#e8795a', hor:'#ffd070', sun:[-.4,.04,1.2], moon:[.6,-.4,.1], sunC:'#ffb850', cloudA:'#ffae7c', cloudB:'#70406e', cloud:.6, stars:.06, hz:.15, fog:'#ffb060', far:'#a0605c', midC:'#643848', near:'#24121a', rays:1.1, shaft:.24, rim:.95, mist:.45 }),   // bringing it in
+    now(6, { dim:.82, top:'#4a94cc', mid:'#b4dcea', hor:'#fff3d4', sun:[-.5,-.3,.95], moon:[-.8,-.4,0], sunC:'#fff2c4', cloudA:'#ffffff', cloudB:'#9fb9cf', cloud:.6, stars:0, hz:.17, fog:'#f0f0d4', far:'#a8b8a4', midC:'#76865c', near:'#263518', rays:.6, shaft:.18, mist:.3 }),   // raising the church
+    now(6, { dim:.98, top:'#1a1648', mid:'#7a3f86', hor:'#ff9a72', sun:[-.55,.1,.6], moon:[.5,-.36,.5], sunC:'#ff9a66', cloudA:'#ff9c98', cloudB:'#3a2862', cloud:.6, stars:.5, hz:.17, fog:'#b87098', far:'#6a4a7e', midC:'#3a2a56', near:'#110e24', rays:.6, shaft:.08, rim:.7, mist:.45 }),   // the church at dusk
+    now(6, { dim:.8, top:'#2a86d8', mid:'#98d2f4', hor:'#f4fbe4', sun:[-.46,-.32,.9], moon:[-.8,-.4,0], sunC:'#fff6cc', cloudA:'#ffffff', cloudB:'#9fc0dc', cloud:.5, stars:0, hz:.16, fog:'#e0f4d0', far:'#8fbf9c', midC:'#5a9a58', near:'#1c4420', rays:.6, shaft:.12, mist:.24 }),   // the tournament
+    now(6, { dim:1, top:'#0d1238', mid:'#443a80', hor:'#f08a5c', sun:[-.6,.14,.4], moon:[-.44,-.32,.8], sunC:'#ff9458', cloudA:'#a07cc0', cloudB:'#1b1a48', cloud:.5, stars:.85, hz:.16, fog:'#9a5c78', far:'#4c3f78', midC:'#28264e', near:'#0b0d1a', rays:.5, shaft:0, mist:.5 }),   // torchlight
+    now(4, { dim:.86, top:'#6f8fb4', mid:'#e8c8b0', hor:'#ffe8c0', sun:[-.5,-.03,.8], moon:[-.36,-.5,0], sunC:'#ffdca0', cloudA:'#fff0e0', cloudB:'#b09aa4', cloud:.5, stars:0, fog:'#ffe4c4', far:'#b49a90', midC:'#a8744a', near:'#3a2418', rays:.7, shaft:.12, mist:.75, rough:.55 }),   // the abbey in autumn
+    now(4, { dim:1.04, top:'#050a26', mid:'#1a2c66', hor:'#6f86c4', sun:[-.7,.27,0], moon:[-.4,-.3,1.3], cloudA:'#8898d0', cloudB:'#0e1638', cloud:.34, stars:1, fog:'#6478b4', far:'#2a3a70', midC:'#16224a', near:'#060a1c', rays:.4, mist:.6, rough:.5 }),   // the abbey by moonlight
+    now(6, { dim:.82, top:'#3c8fc8', mid:'#a4d8e4', hor:'#f6f6cc', sun:[-.5,-.22,.9], moon:[-.8,-.4,0], sunC:'#fff2b8', cloudA:'#ffffff', cloudB:'#98b8c8', cloud:.62, stars:0, hz:.16, fog:'#e4f0c4', far:'#88b094', midC:'#4e8250', near:'#163018', rays:.7, shaft:.16, mist:.32 }),   // the keep
+    now(6, { dim:.94, top:'#2a1a48', mid:'#c04a50', hor:'#ffb058', sun:[-.42,.05,1.2], moon:[.6,-.4,.1], sunC:'#ff9a48', cloudA:'#ff8a68', cloudB:'#5a2850', cloud:.7, stars:.15, hz:.16, fog:'#e87a58', far:'#84404e', midC:'#4a2438', near:'#180c14', rays:1, shaft:.2, rim:1, mist:.4 }),   // the keep at sunset
+    now(6, { dim:.96, top:'#1c2c5c', mid:'#6f88c4', hor:'#f4d4e0', sun:[-.5,.1,.3], moon:[.55,-.34,.6], sunC:'#ffd0cc', cloudA:'#dfe6ff', cloudB:'#48598f', cloud:.76, stars:.3, hz:.16, fog:'#c8d6f4', far:'#8a9cd0', midC:'#5a6ca4', near:'#202e54', rays:.3, shaft:0, mist:.5 }),   // the keep in winter
+    now(5, { dim:.86, top:'#4a8cc4', mid:'#b8dce4', hor:'#ffe8bc', sun:[-.5,-.12,.9], moon:[-.44,-.6,0], sunC:'#ffe6a8', cloudA:'#ffffff', cloudB:'#a0b4cc', cloud:.56, stars:0, aur:0, fog:'#ffeccc', far:'#a4b8b4', midC:'#6c8894', near:'#12344a', rays:.7, shaft:.1, rough:1.2 }),   // the fleet
+    now(5, { dim:1.05, top:'#040620', mid:'#141c5a', hor:'#5a4a94', sun:[-.9,.5,0], moon:[-.44,-.6,0], cloudA:'#6c74bc', cloudB:'#0a0e30', cloud:.3, stars:1, aur:.12, fog:'#4a4a8c', far:'#1c2250', midC:'#0e1438', near:'#040618', rays:.3 }),   // the comet of 1066
+    now(5, { dim:.86, top:'#3a88c0', mid:'#a4d4de', hor:'#f4f4dc', sun:[-.5,-.26,.8], moon:[-.44,-.6,0], sunC:'#fff4cc', cloudA:'#ffffff', cloudB:'#90aec4', cloud:.6, stars:0, aur:0, fog:'#d8ecec', far:'#7ea0b4', midC:'#3f6272', near:'#0c2c40', rays:.6, shaft:.08, rough:1.15 }),   // the dragon ship
+    now(5, { dim:1.05, top:'#02100f', mid:'#06303c', hor:'#2a8a7c', cloud:.16, aur:1.5, moon:[-.6,-.6,0], fog:'#1f5a5c', far:'#0e3038', midC:'#071c24', near:'#020c12' }),   // northern lights
+    now(5, { dim:.9, top:'#8a86b4', mid:'#f0b4a4', hor:'#ffdcc0', sun:[-.46,-.02,.6], moon:[-.44,-.6,0], sunC:'#ffd0a4', cloudA:'#ffe8dc', cloudB:'#b094b0', cloud:.66, stars:0, aur:0, fog:'#ffd8c4', far:'#c49cac', midC:'#8c6c8c', near:'#3a3454', rays:.5, shaft:.05, mist:1, rough:.5, haze:[.72,.5,.06] }),   // into the mist
+    now(6, { dim:1.04, top:'#04081f', mid:'#122a56', hor:'#3f5f8c', sun:[-.5,.3,0], moon:[-.5,-.34,.8], cloudA:'#6c84b8', cloudB:'#0a1230', cloud:.36, stars:1, aur:.35, hz:.15, fog:'#34507e', far:'#1e3258', midC:'#0e1a34', near:'#04070f', rays:.5, shaft:0, mist:.5 }),   // the hall by firelight
+    now(6, { dim:.84, top:'#5c94bc', mid:'#cfe0cc', hor:'#fff0c0', sun:[-.5,-.12,.9], moon:[-.8,-.4,0], sunC:'#ffecb0', cloudA:'#fffaf0', cloudB:'#a4b4b4', cloud:.46, stars:0, hz:.15, fog:'#f0eccc', far:'#a0b49c', midC:'#52704e', near:'#16281a', rays:.8, shaft:.24, mist:.7 }),   // morning at the hall
+    now(6, { dim:1.05, top:'#020416', mid:'#0e1a4c', hor:'#4a5aa0', sun:[-.5,.3,0], moon:[-.42,-.3,1.2], cloudA:'#7484c4', cloudB:'#080c28', cloud:.26, stars:1, aur:.15, hz:.17, fog:'#3e4c8c', far:'#22306a', midC:'#121c46', near:'#050818', rays:.4, shaft:0, mist:.6 }),   // the first stones
+    now(6, { dim:.9, top:'#34509a', mid:'#f2948c', hor:'#fff0a8', sun:[-.36,.02,1.4], moon:[-.8,-.4,0], sunC:'#ffe08c', cloudA:'#ffd0b8', cloudB:'#8a5c94', cloud:.5, stars:.1, hz:.17, fog:'#ffd49c', far:'#c08890', midC:'#84586c', near:'#30202c', rays:1.4, shaft:.34, rim:1, mist:.7 })    // first light
   ].map(l => { l = { beam: 0, ...l }; for (const k in l) if (typeof l[k] === 'string') l[k] = hex(l[k]); return l; });
   const blend = (a, b, t) => { const o = {}; for (const k in a) o[k] = typeof a[k] === 'number' ? mix(a[k], b[k], t) : a[k].map((v, i) => mix(v, b[k][i], t)); return o; };
 
@@ -162,9 +185,10 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   // paint the scenes, nearest to where we are first
   async function bake() {
     const key = [w.toFixed(1), X.toFixed(1), Math.round(H / 200)].join(); if (key === bakeKey) return; bakeKey = key; const half = w, wide = X;
-    const res = min(1000, max(560, H * base)), N = min(1200, max(720, Math.round(H * base))), order = [...Array(LAST + 1).keys()].sort((a, b) => abs(a - z) - abs(b - z)), done = {};
-    for (const i of order) { if (bakeKey !== key || !ok) return; const p = Art.S[i].place; if (!done[p]) { done[p] = 1; tex.m[p] = picture(Art.masks(i, half, wide, min(res, 2600 / (2 * wide))), tex.m[p], false); await new Promise(r => setTimeout(r)); if (bakeKey !== key || !ok) return; }
-      tex.h[i] = picture(Art.subject(i, N), tex.h[i], true); baked = max(baked, order.indexOf(i) + 1); if (still.matches) frame(); await new Promise(r => setTimeout(r)); }
+    const res = min(1000, max(560, H * base)), N = min(1200, max(720, Math.round(H * base))), left = new Set(Array(LAST + 1).keys()), done = {}, rest = t => new Promise(r => setTimeout(r, t)), gone = () => bakeKey !== key || !ok;
+    while (left.size) { const deep = goal > CORE, i = [...left].sort((a, b) => (deep ? 0 : (a > CORE) - (b > CORE)) || abs(a - goal) - abs(b - goal))[0], old = i > CORE; left.delete(i); if (old && !deep) do await rest(60); while (flight && !gone()); if (gone()) return;
+      const p = Art.S[i].place; if (!done[p]) { done[p] = 1; tex.m[p] = picture(Art.masks(i, half, wide, min(old ? res * .75 : res, 2600 / (2 * wide))), tex.m[p], false); await rest(0); if (gone()) return; }
+      tex.h[i] = picture(Art.subject(i, old && w < .45 ? min(N, 800) : N), tex.h[i], true); baked = max(baked, LAST + 1 - left.size); if (still.matches && !moving()) frame(); await rest(0); }
     if (still.matches) frame();
   }
   function size() {
@@ -176,21 +200,26 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   // How one scene gives way to the next. Same place: a slow melt while the light and weather change.
   // A new place: the old one folds down like a pop-up book, a gust blows through, and the new one springs up.
   const back = t => { t = clamp(t); return 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2); }, wind = t => { t = clamp(t); return t * t * (2.4 * t - 1.4); }, span = (f, a, b) => clamp((f - a) / (b - a)), out = t => 1 - Math.pow(1 - t, 3);
-  const GUST = [[3, '#ffe9a0', .8], [1, '#a8d84a', 1], [0, '#ffb84a', 1], [0, '#ffb84a', 1], [2, '#f2f7ff', 1], [2, '#f2f7ff', 1], [3, '#ffd9a0', .8], [2, '#cfe4e8', .8], [2, '#e8f4ff', 1], [3, '#ffd28a', .85], [3, '#fff0b8', 1], [1, '#ffb3cc', 1], [1, '#ff9fc6', 1]];
+  const GUST = [[3, '#ffe9a0', .8], [1, '#a8d84a', 1], [0, '#ffb84a', 1], [0, '#ffb84a', 1], [2, '#f2f7ff', 1], [2, '#f2f7ff', 1], [3, '#ffd9a0', .8], [2, '#cfe4e8', .8], [2, '#e8f4ff', 1], [3, '#ffd28a', .85], [3, '#fff0b8', 1], [1, '#ffb3cc', 1], [1, '#ff9fc6', 1],
+    [0, '#d98a4a', 1], [3, '#ffcf7d', .8], [1, '#ffd070', 1], [2, '#f2f7ff', 1], [2, '#f2f7ff', 1], [0, '#ffb84a', 1], [3, '#ffd9a0', .8], [1, '#ff8a7a', 1], [3, '#ffb04a', .9], [0, '#d9762e', 1], [3, '#cfd8ff', .8],
+    [1, '#b4e070', 1], [0, '#ff9a4a', 1], [2, '#f2f7ff', 1], [2, '#e8f4ff', 1], [3, '#fff0c0', 1], [2, '#d8ecf4', .9], [3, '#8cffd8', .9], [2, '#ffe4d4', .9], [3, '#ffb84a', .9], [1, '#d8e890', 1], [3, '#cfd8ff', .9], [3, '#fff0a8', 1]];
+  const SHIP = [5, 14, 15], ISLE = [4, 12];
   function camera() {                               // where each scene sits for the current place on the journey
-    const i = min(LAST - 1, floor(z)), f = z - i, a = heroOf(i), b = heroOf(i + 1), pa = Art.S[i].place, pb = Art.S[i + 1].place, soft = pa === pb, level = { 4: .15, 5: .285 };
+    const i = min(LAST - 1, floor(z)), f = z - i, a = heroOf(i), b = heroOf(i + 1), pa = Art.S[i].place, pb = Art.S[i + 1].place, soft = pa === pb, level = { 4: .15, 12: .15, 5: .285, 14: .285, 15: .285 };
     const F = [b[0], b[1] + b[2] * (level[pb] || .4)], from = [a[0], a[1] + a[2] * (level[pa] || .4)], o = { i, f, soft, h0: a, h1: b, ox0: [0, 0, 0, 0], oy0: [0, 0, 0, 0], ox1: [0, 0, 0, 0], oy1: [0, 0, 0, 0], z0: [1, 1, 1, 1], z1: [1, 1, 1, 1], tide: 0 };
     if (soft) { const k = sin(PI * f) * .035; o.z0 = o.z1 = [1 + k * .3, 1 + k * .6, 1 + k * 1.4, 1 + k]; return { ...o, P0: [...from, ...from], P1: [...from, ...from], a0: 1, a1: ease(f) }; }
     const fold = [[.2, .62], [.12, .52], [.02, .4], [.05, .42]], rise = [[.14, .6], [.24, .72], [.32, .8], [.42, .97]], grow = [2, 3].includes(i + 1) || pb === 4;
     o.oy0 = fold.map(([p, q]) => 1.25 * wind(span(f, p, q))); o.oy1 = rise.map(([p, q]) => 1.15 * (1 - back(span(f, p, q)))); const pull = 1 - .22 * ease(f); o.z0 = [mix(1, pull, .3), mix(1, pull, .6), 1, pull];
     if (grow) { o.oy1[3] = 0; o.z1[3] = max(.001, back(span(f, .44, .97))); }                       // saplings, oaks and villages spring out of the ground
     if (pa === 0) { o.oy0 = [0, 0, 1.25 * wind(span(f, .02, .4)), o.oy0[3]]; o.ox0[0] = 99; const far = w + abs(shift) * 2 + .1; o.part = [[.12, .78], [.06, .68], [0, .6]].map(([p, q]) => far * ease(span(f, p, q)) + (f > p ? .0001 : 0)); }   // the forest parts like a curtain
-    if (pb === 4) o.tide = .75 * (1 - out(span(f, .12, .62)));                                        // the tide comes in
-    if (pa === 4) { o.oy0[3] = 0; o.ox0[3] = 2.6 * w * wind(span(f, 0, .55)) + .5 * span(f, .1, .55); o.oy1[3] = 0; o.ox1[3] = -(2 * w + .8) * (1 - out(span(f, .3, 1))); }   // the ship sails in
-    if (pa === 5) { o.oy1 = [[.42, .74], [.48, .84], [.52, .88], [.58, .98]].map(([p, q]) => 1.15 * (1 - back(span(f, p, q)))); o.oy0[3] = 0; o.ox0[3] = (2 * w + .9) * wind(span(f, 0, .52)); o.tide = .75 * ease(span(f, .36, .7)); }   // and sails off, and the sea drains away
+    if (pb === 4 || pb === 12 || pb === 14) o.tide = .75 * (1 - out(span(f, .12, .62)));                                        // the tide comes in
+    if (pb === 14) { o.oy1[3] = 0; o.ox1[3] = -(2 * w + .8) * (1 - out(span(f, .4, 1))); }
+    if (pa === 4 || pa === 14) { o.oy0[3] = 0; o.ox0[3] = 2.6 * w * wind(span(f, 0, .55)) + .5 * span(f, .1, .55); o.oy1[3] = 0; o.ox1[3] = -(2 * w + .8) * (1 - out(span(f, .3, 1))); }   // the ship sails in
+    if (pb === 15) { o.oy0[0] = o.oy0[1] = o.oy1[0] = o.oy1[1] = 0; const far = 2 * w + abs(shift) * 2 + .2; o.ox0[0] = o.ox0[1] = -far * wind(span(f, .02, .5)); o.ox1[0] = far * (1 - out(span(f, .3, .95))); o.ox1[1] = far * (1 - out(span(f, .4, 1))); }   // out of the bay and into the fjord
+    if (pa === 5 || pa === 15 || pa === 12) { const fall = o.oy0[3]; o.oy1 = [[.42, .74], [.48, .84], [.52, .88], [.58, .98]].map(([p, q]) => 1.15 * (1 - back(span(f, p, q)))); o.oy0[3] = 0; o.ox0[3] = (2 * w + .9) * wind(span(f, 0, .52)); o.tide = .75 * ease(span(f, .36, .7)); if (pa === 12) { o.oy0[3] = fall; o.ox0[3] = 0; } }   // and sails off, and the sea drains away
     return { ...o, P0: [...from, ...from], P1: [...F, ...F], a0: 1, a1: f < .02 ? 0 : f > .985 ? 1 : .998 };
   }
-  const motion = i => { const t = clock, p = Art.S[i].place, k = i === 10 ? 1.5 : 1; return p === 5 ? [0, k * (.026 * sin(t * .55) + .012 * sin(t * .93)), 0, .285] : [i === 1 ? [.012, 0, 0] : [0, 0, 0], [.03, 0, 0], [.004, 0, .0042]][p]?.concat(-9) || [0, 0, 0, p === 4 ? .15 : -9]; };
+  const motion = i => { const t = clock, p = Art.S[i].place, k = i === 10 ? 1.5 : 1; return SHIP.includes(p) ? [0, k * (p === 5 ? 1 : .8) * (.026 * sin(t * .55) + .012 * sin(t * .93)), 0, .285] : [i === 1 ? [.012, 0, 0] : [0, 0, 0], [.03, 0, 0], [.004, 0, .0042]][p]?.concat(-9) || [0, 0, 0, ISLE.includes(p) ? .15 : -9]; };
   function draw() {
     if (!ok || !W || !baked) return; const C = camera(), n = C.i, ma = tex.m[Art.S[n].place], mb = tex.m[Art.S[n + 1].place], ha = tex.h[n], hb = tex.h[n + 1]; let a0 = C.a0, a1 = C.a1; if (!(ma && ha && mb && hb)) { if (ma && ha && C.f < .5) a1 = 0; else if (mb && hb) a1 = 1; else return; }
     if (a1 > .9985) a1 = 1; if (a1 < .004) a1 = 0; const l = blend(LOOK[n], LOOK[n + 1], sm(C.soft ? 0 : .08, C.soft ? 1 : .86, C.f)), bw = cv.width, bh = cv.height, S = target('s', bw, bh, true), kk = min(1, 400 / bh), sk = target('k', bw * kk, bh * kk), ry = target('r', bw / 4, bh / 4);
@@ -208,10 +237,10 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
     const P = prog.pt; gl.useProgram(P.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const near = i => n === i ? 1 - sm(0, .6, C.f) : n + 1 === i ? sm(.4, 1, C.f) : 0, pts = (kind, al, c, k, o = {}) => { if (al < .01) return; set(P, { uRes: [S.w, S.h], uT: T, uShift: shift, uPar: par2, uW: w, uKind: kind, uAl: al, uC: c, uP: [0, 0, 0, 0], uSc: 1, ...o }); gl.drawArrays(gl.POINTS, 0, k); };
     gl.bindVertexArray(vaoP); const few = w < .4 ? .55 : 1;
     const some = (...a) => max(0, ...a.map(near)), sm3 = n === 4 || n === 5 ? at0 : at1, hs3 = n === 4 || n === 5 ? [C.h0, C.z0] : [C.h1, C.z1], G = GUST[n];
-    pts(3, some(3, 7, 11, 12), l.near, 20); pts(4, C.soft && n === 4 ? 1 : some(4, 5), [.62, .5, .64], 40, { uP: [...sm3(...Art.S[4].smoke), 0, 0], uSc: hs3[0][2] * hs3[1][3] });
-    pts(0, max(some(1), some(2) * .8, some(11, 12, 7) * .35), l.sunC, 230 * few); pts(2, max(some(0), some(4), some(13) * .8, some(1) * .2), [1, .86, .36], 70 * few);
+    pts(3, some(3, 7, 11, 12, 14, 16, 19, 21, 25, 28, 30, 34, 36), l.near, 20); pts(4, C.soft && n === 4 ? 1 : some(4, 5), [.62, .5, .64], 40, { uP: [...sm3(...Art.S[4].smoke), 0, 0], uSc: hs3[0][2] * hs3[1][3] });
+    pts(0, max(some(1), some(2) * .8, some(11, 12, 7, 16, 18, 19, 21, 25, 34, 36) * .4), l.sunC, 230 * few); pts(2, max(some(0), some(4), some(13) * .8, some(1) * .2, some(15, 22, 33, 35) * .8), [1, .86, .36], 70 * few); pts(1, some(23), hex('#e08a3c'), 60 * few, { uSpec: 0 });
     pts(1, max(some(3), some(2) * .12, some(11) * .25), l.sunC, (some(3) > .3 ? 90 : 26) * few, { uSpec: 0 }); pts(1, some(12), hex('#ffc2d8'), 90 * few, { uSpec: 1 });
-    pts(8, some(5), [.95, .97, 1], 330 * few); pts(7, some(8), [.7, .8, .85], 300 * few); if (C.f > .001 && C.f < .999) pts(6, G[2], hex(G[1]), (C.soft ? 280 : 400) * few, { uSpec: G[0], uF: C.f });
+    pts(8, some(5, 17, 27), [.95, .97, 1], 330 * few); pts(7, some(8), [.7, .8, .85], 300 * few); if (C.f > .001 && C.f < .999) pts(6, G[2], hex(G[1]), (C.soft ? 280 : 400) * few, { uSpec: G[0], uF: C.f });
     gl.bindVertexArray(vaoL); for (const [i, h, Z, al, fn] of [[n, C.h0, C.z0, C.soft ? 1 - a1 : a1 < .999 ? clamp(1 - C.oy0[3] * 9) : 0, at0], [n + 1, C.h1, C.z1, C.soft ? a1 : a1 && clamp(1 - abs(C.oy1[3]) * 9) * clamp(C.z1[3] * 2 - 1), at1]]) { const G = Art.S[i].lights; if (!G || al < .02) continue; gl.bindBuffer(gl.ARRAY_BUFFER, lbuf); const m = motion(i)[1], q = G.flatMap(([x, y, s], j) => { const dy = y - .285; return [x * cos(m) - dy * sin(m), x * sin(m) + dy * cos(m) + .285, j * .37, 0, s * (i > 10 ? .3 : .42), i === 11 ? .16 : .34, 0, 0]; }); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q), gl.DYNAMIC_DRAW); pts(5, al, [1, .66, .28], G.length, { uP: [...fn(0, 0), 0, 0], uSc: h[2] * Z[3] }); }
     gl.disable(gl.BLEND); gl.bindVertexArray(vaoN); bind(1, S.t); gl.generateMipmap(gl.TEXTURE_2D); const sunny = sun[2] > .28, src = sunny ? sun : moon;
     pass(prog.rays, ry, { uS: 1, uL: [src[0], src[1], l.rays * (sunny ? 1 : .5)], uOcc: sunny ? .42 : .3 }); bind(2, ry.t); pass(prog.post, null, { uS: 1, uR: 2, uDim: mix(1, l.dim, calm) });
@@ -221,7 +250,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   const EASE = 1; let swap = 0, seen = 0, avg = 16, lazy = false;                  // lazy: too slow to keep moving, so hold still between changes
   function advance(dt) {
     if (flight) { flight.t = min(1, flight.t + dt / flight.s); const k = flight.t, e = (1 - cos(PI * Math.pow(k, .9))) / 2; z = mix(flight.a, goal, e); if (k >= 1) { const d = flight.done; flight = null; v = 0; z = goal; d && d(); } }
-    else if (z !== goal) { const o = 2 / EASE, x = o * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), top = .46 * max(1, abs(z - goal)) * EASE, d = clamp(z - goal, -top, top), t = z - d, h = (v + o * d) * dt; v = (v - o * h) * e; z = t + (d + h) * e; if (abs(z - goal) < .0006 && abs(v) < .003) { z = goal; v = 0; } }
+    else if (z !== goal) { const o = 2 / EASE, x = o * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), far = abs(z - goal), top = (far > 3 ? 1.15 * far - 2.07 : .46 * max(1, far)) * EASE, d = clamp(z - goal, -top, top), t = z - d, h = (v + o * d) * dt; v = (v - o * h) * e; z = t + (d + h) * e; if (abs(z - goal) < .0006 && abs(v) < .003) { z = goal; v = 0; } }
     for (const i of [0, 1]) par[i] += (aim[i] - par[i]) * (1 - exp(-dt * 2.6)); clock += dt; calm += (calmTo - calm) * (1 - exp(-dt * 1.6));
   }
   const moving = () => flight || z !== goal;
@@ -246,7 +275,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
     addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { drift.m = [-(e.clientX / innerWidth - .5) * 1.5, -(e.clientY / innerHeight - .5) * .8]; nudge(); } }, { passive: true });
     document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still.matches) { last = performance.now(); raf = requestAnimationFrame(loop); } });
     if (!still.matches) { last = performance.now(); if (!opt.hold) raf = requestAnimationFrame(loop); }
-    const wait = () => baked > LAST ? go() : setTimeout(wait, 40); wait();
+    const wait = () => baked > CORE ? go() : setTimeout(wait, 40); wait();
   }
   const drift = { m: [0, 0], p: [0, 0] }, nudge = () => { if (still.matches) return; aim[0] = drift.m[0] + drift.p[0]; aim[1] = drift.m[1] + drift.p[1]; };
   const pan = (x, y) => { drift.p = [Math.tanh(x / 900) * 1.6, Math.tanh(y / 900) * .8]; nudge(); };      // the view shifts a little as you drag the tree
