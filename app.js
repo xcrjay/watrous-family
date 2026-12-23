@@ -603,7 +603,7 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h
 // ---------- start ----------
 // Birth years up the tree from whoever is in the middle, so the view can say when it is.
 let when0 = [], bigYear = '';
-const yearIn = p => +(/\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)) || [])[1];
+const yearIn = p => { const m = /(?:^|\b[bcd]\. ?|\baft\. |\bbef\. )([5-9]\d\d)\b|\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)); return m ? +(m[1] || m[2]) : NaN; };
 function yearsUp(id) {
   const out = []; let row = [id], seen = new Set(row);
   let oldest = 9999;
