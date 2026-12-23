@@ -248,7 +248,8 @@ async function lists(tab) {
     $('#sh').innerHTML = head(tab, L.length ? `${open.length} open · ${L.length - open.length} closed` : 'Nothing reported yet. Family members can flag anything that doesn’t match their own research.')
       + `<div class="rl">${L.map(r => `<button data-go="${esc(r.person_id)}"><b>${esc(P[r.person_id].name)}</b><small>${r.status === 'open' ? '● ' : ''}${esc(r.subject)} · ${esc((r.author_name || r.author_email).split('@')[0])} · ${when(r.created_at)}</small></button>`).join('')}</div>`;
   } else {
-    const L = tab === 'notable' ? ids.filter(i => P[i].color === 'purple') : tab === 'vets' ? ids.filter(i => P[i].mil?.length) : [...ids].sort((a, b) => P[a].name.localeCompare(P[b].name));
+    const L = ids.filter(i => tab === 'notable' ? P[i].color === 'purple' : tab === 'vets' ? P[i].mil?.length : true)
+      .sort((a, b) => P[a].name.localeCompare(P[b].name));
     $('#sh').innerHTML = head(tab, `${L.length} people · tap one to see them in the tree`) +
       `<div class="rl">${L.map(x => `<button data-go="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(relOf(x))}</small></button>`).join('')}</div>`;
   }
