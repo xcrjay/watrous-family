@@ -146,7 +146,7 @@ function buildTree(main) {
 }
 function go(id, fromTree) {
   if (!P[id]) return;
-  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); }
+  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); }
   show(id, !fromTree);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   hideToast();
@@ -554,7 +554,7 @@ $('#grab').onclick = () => $('#sheet').classList.toggle('open');
 $('#sh').addEventListener('click', e => { if (innerWidth < 900 && e.target.closest('.top')) $('#sheet').classList.toggle('open'); }, true);
 $('#meBtn').onclick = () => go(HOME);
 $('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
-const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro); Backdrop.to(anc); upd({ tree_position: 'fit' }); };
+const depth = (a, p) => { anc = Math.max(1, Math.min(14, a)); pro = Math.max(0, Math.min(6, p)); $('#av').textContent = anc; $('#pv').textContent = pro; chart.setAncestryDepth(anc).setProgenyDepth(pro); caption(); Backdrop.to(anc); upd({ tree_position: 'fit' }); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro);
 $('#pu').onclick = () => depth(anc, pro - 1); $('#pd').onclick = () => depth(anc, pro + 1);
 $('#fit').onclick = () => upd({ tree_position: 'fit' });
@@ -567,17 +567,61 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter') hits.querySelector('
 hits.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; q.value = ''; hits.style.display = 'none'; q.blur(); go(b.dataset.id); });
 document.addEventListener('click', e => { if (!e.target.closest('.srch')) hits.style.display = 'none'; });
 let tt; const hideToast = () => { const t = $('#toast'); if (t) { t.style.opacity = 0; clearTimeout(tt); tt = setTimeout(() => t.remove(), 700); } };
-setTimeout(hideToast, 6000);
+new MutationObserver((m, o) => { if (!document.body.classList.contains('opening')) { o.disconnect(); setTimeout(hideToast, 7000); } }).observe(document.body, { attributes: true });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h] && h !== sel) go(h); });
 
 // ---------- start ----------
-Backdrop.start($('#backdrop'), anc);
+// Birth years up the tree from whoever is in the middle, so the view can say when it is.
+let when0 = [], bigYear = '';
+function yearsUp(id) {
+  const out = []; let row = [id], seen = new Set(row);
+  for (let g = 0; g <= 14 && row.length; g++) {
+    const ys = row.map(x => +(/\b(1[0-9]{3}|20\d\d)\b/.exec(yrs(P[x])) || [])[1]).filter(Boolean).sort((a, b) => a - b);
+    out[g] = ys.length ? ys[ys.length >> 1] : null;
+    row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); row.forEach(x => seen.add(x));
+  }
+  return out;
+}
+const near10 = y => Math.round(y / 10) * 10;
+function caption() {
+  when0 = yearsUp(chart?.getMainDatum()?.id || HOME);
+  const y = when0[anc], el = $('#place'), html = `<b>${esc(Backdrop.nameAt(anc))}</b><span>${anc} generation${anc === 1 ? '' : 's'} back${y ? ` · around ${near10(y)}` : ''}</span>`;
+  if (el.innerHTML === html) return;
+  el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in');
+}
+function yearAt(z) { // the year for a point on the journey, between the generations we have dates for
+  let a = null, b = null;
+  for (let g = 1; g < when0.length; g++) { if (!when0[g]) continue; const r = Backdrop.rest(g); if (r <= z) a = [r, when0[g]]; else { b = [r, when0[g]]; break; } }
+  if (!a || !b) return (a || b || [])[1]; return Math.round(a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]));
+}
+let zoomEl = null;
+function onMove(z) {
+  if (document.body.classList.contains('opening')) {
+    const y = yearAt(z), n = Backdrop.name(); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y;
+    if ($('#opPlace').textContent !== n) $('#opPlace').textContent = n; return;
+  }
+  if (!zoomEl?.isConnected) zoomEl = [...document.querySelectorAll('#FamilyChart *')].find(e => e.__zoom);
+  if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomEl.clientWidth / 2, t.y - zoomEl.clientHeight / 2); }
+}
+const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { ready, onMove }));
+// The opening: fall forward from the oldest generation we know to the present, then the tree appears.
+function opened() { document.body.classList.remove('opening', 'flying'); }
+function fly() {
+  let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y) top = g; });
+  if (top < 3 || matchMedia('(prefers-reduced-motion:reduce)').matches) return opened();
+  document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * 1.15, opened);
+}
+$('#opSkip').onclick = () => Backdrop.skip();
+$('#brand').onclick = () => { if (!document.body.classList.contains('opening') && chart) { if (anc !== 2) depth(2, pro); fly(); } };
 async function restart() {
   await refreshAuth();
   await loadPeople();
   if (me) { const { count } = await sb.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'open'); openReps = count || 0; }
   const h = location.hash.slice(1), start = P[h] ? h : HOME;
-  buildTree(start); show(start);
+  buildTree(start); show(start); caption();
 }
-restart().catch(e => { console.error(e); $('#sh').textContent = 'Could not load the family data. Please refresh.'; });
+Promise.all([restart(), worldReady]).then(() => {
+  let first = true; try { first = !sessionStorage.flown; sessionStorage.flown = 1; } catch (e) {}
+  first ? fly() : opened();
+}).catch(e => { opened(); console.error(e); $('#sh').textContent = 'Could not load the family data. Please refresh.'; });
 }
