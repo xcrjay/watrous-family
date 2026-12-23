@@ -16,7 +16,7 @@ h1,h2,h3{font-family:var(--fell);font-weight:400;line-height:1.08;margin:0;text-
 #backdrop{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .noworld body{background:linear-gradient(#101b3d,#5b3a6b 55%,#d9795a 78%,#0b0a14 79%)}
 button{font:inherit;cursor:pointer;color:inherit}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.less-motion *,.less-motion *::before,.less-motion *::after{animation:none!important;transition:none!important}.less-motion #backdrop{transition:opacity .7s!important}
 </style>
 </head>
 <body class="opening">
@@ -41,24 +41,25 @@ header{position:relative;background:linear-gradient(#050a0ccc,#050a0c00);color:v
 .main{z-index:1}
 .place{position:absolute;left:20px;top:18px;z-index:0;pointer-events:none;color:#fff8e8;text-shadow:0 2px 22px #000c,0 1px 3px #0009}
 .place b{display:block;font:400 clamp(38px,4.6vw,68px)/1 var(--fell);letter-spacing:-.01em}
-.place span{display:block;font-size:15px;font-weight:500;margin-top:8px}
-.place.in b{animation:rise 1.5s .5s cubic-bezier(.2,.7,.2,1) both}.place.in span{animation:rise 1.5s .8s cubic-bezier(.2,.7,.2,1) both}
+.place.in b{animation:rise 1.5s .5s cubic-bezier(.2,.7,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(16px);filter:blur(8px)}}
 header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
-@media(max-width:899px){#backdrop{height:calc(100% - 78px)}.sheet{transition:opacity 1.3s,transform .35s cubic-bezier(.2,.8,.2,1)!important}.place{left:14px;top:4px}.place b{font-size:34px}.place span{font-size:13px;margin-top:4px}.toast{top:78px!important}}
-@media(max-width:1180px){.legend{display:none!important}.toast{top:118px!important}}
+@media(max-width:899px){#backdrop{height:calc(100% - 78px)}.sheet{transition:opacity 1.3s,transform .35s cubic-bezier(.2,.8,.2,1)!important}.place{left:14px;top:4px}.place b{font-size:34px}.toast{bottom:calc(var(--peek) + 118px)!important}}
+@media(max-width:1180px){.legend{display:none!important}}
 #FamilyChart{transition:opacity 1.6s .3s,transform 1.8s .3s cubic-bezier(.2,.8,.2,1)}
 .opening header,.opening .sheet,.opening .ctrl,.opening .legend,.opening .toast,.opening .place,.opening #FamilyChart{opacity:0!important;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 .opening #FamilyChart{transform:scale(.94)}
+.changing:not(.opening) #FamilyChart{opacity:.16;transition:opacity .45s}
+.pill #motion{width:auto;padding:0 14px;font-size:14px;font-weight:500}
+@media(max-width:899px){.mo{position:absolute;right:0;bottom:52px}.pill #motion{height:38px;font-size:13px;padding:0 12px}}
 #opening{position:fixed;inset:0;z-index:30;display:grid;place-content:center;text-align:center;color:#fff8e8;opacity:0;visibility:hidden;transition:opacity 1.1s,visibility 0s 1.1s;pointer-events:none;text-shadow:0 4px 60px #000b,0 2px 10px #0007}
 .opening #opening{opacity:1;visibility:visible;transition:opacity .8s}
 #opYear{font:400 clamp(110px,24vw,330px)/.9 var(--fell);letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums}
-#opPlace{font:italic 400 clamp(24px,3.4vw,46px)/1.2 var(--fell);margin-top:.75em}
 .opening:not(.flying) #opYear{font-size:clamp(54px,9vw,130px)}
 #opSkip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);pointer-events:auto;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid #ffffff55;background:#0c1316a0;color:#fff8e8;font-weight:500;display:none}
 .flying #opSkip{display:block}#opSkip:focus-visible{outline:3px solid var(--gold)}
 </style>
-<div id="opening"><div id="opYear">Family Tree</div><div id="opPlace"></div><button id="opSkip">Skip to the tree</button></div>
+<div id="opening"><div id="opYear">Family Tree</div><button id="opSkip">Skip to the tree</button></div>
 <header>
  <button class="brand" id="brand" title="Watch the journey again">Family Tree</button>
  <div class="srch"><input id="q" type="search" placeholder="Find a person…" autocomplete="off" aria-label="Find a person"><div id="hits" role="listbox"></div></div>
@@ -106,7 +107,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
 .pill button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .legend{position:absolute;right:12px;top:12px;z-index:5;display:flex;gap:12px;flex-wrap:wrap;background:var(--glass);border:1px solid #ffffff1f;padding:7px 12px;border-radius:10px;font-size:12px;color:var(--ink)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.toast{position:absolute;left:50%;top:62px;transform:translateX(-50%);background:var(--glass);border:1px solid #ffffff2b;color:var(--ink);padding:10px 16px;border-radius:999px;font-size:14px;z-index:6;transition:opacity .6s;white-space:nowrap}
+.toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:var(--glass);border:1px solid #ffffff2b;color:var(--ink);padding:10px 16px;border-radius:999px;font-size:14px;z-index:6;transition:opacity .6s;white-space:nowrap}
 @media(max-width:899px){.legend{display:none}.ctrl{bottom:calc(var(--peek) + 12px)}}
 </style>
 <div class="main">
@@ -119,6 +120,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
    <div class="pill"><span><em class="lg">Generations </em>up</span><button id="au" aria-label="Fewer ancestor generations">−</button><b id="av">2</b><button id="ad" aria-label="More ancestor generations">+</button></div>
    <div class="pill"><span>down</span><button id="pu" aria-label="Fewer descendant generations">−</button><b id="pv">2</b><button id="pd" aria-label="More descendant generations">+</button></div>
    <div class="pill"><button id="fit" aria-label="Fit tree to screen" style="width:auto;padding:0 14px;font-size:15px;font-weight:600">Fit</button></div>
+   <div class="pill mo"><button id="motion" title="Turn the moving background on or off">Motion on</button></div>
   </div>
  </div>
 
@@ -256,8 +258,8 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js"></script>
 <script src="lib/supabase.js"></script>
-<script src="art.js?v=31"></script>
-<script src="world.js?v=31"></script>
-<script src="app.js?v=31"></script>
+<script src="art.js?v=32"></script>
+<script src="world.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>

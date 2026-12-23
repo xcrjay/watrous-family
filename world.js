@@ -115,7 +115,7 @@ void main(){ vec2 p=vec2(0.); float s=1.; v=a; k=1.; float W=uW*1.25+.1;
   else if(uKind<4.5){ float t=fract(uT*.05+a.x); p=uP.xy+uSc*vec2(t*t*.16+sin(t*7.+uT*.4+a.y)*.012*t,-t*.3); s=uSc*(.02+.1*t); k=.16*smoothstep(0.,.1,t)*(1.-t); }
   else if(uKind>6.5&&uKind<7.5){ float t=fract(a.y+uT*(1.5+a.z)); p=vec2((a.x-.5)*2.4*W-t*.3+.15,t*1.2-.6); s=.05+.05*a.w; k=.34; }
   else if(uKind>7.5){ float t=fract(a.y+uT*(.035+.05*a.w)); p=vec2((fract(a.x+uT*.012)-.5)*2.2*W+sin(uT*(.4+a.z*.5)+a.x*40.)*.05,t*1.16-.58); s=.006+.02*a.w*a.w+(a.w>.95?.035:0.); k=a.w>.95?.35:.85; p+=uPar*(.02+.1*a.w); }
-  else if(uKind>5.5){ float t=clamp((uF-a.y*.36)/.64,0.,1.), g=t*8.5+a.x*6.283, R=.05+.2*a.z; p=vec2(mix(-W-.35,W+.35,t)+cos(g)*R*1.2,.16-.3*sin(t*3.14)+sin(g)*R*.8+(a.w-.5)*.42); s=(.014+.03*a.w*a.w+(a.z>.93?.04:0.))*(uSpec>1.5&&uSpec<2.5?.5:1.); k=smoothstep(0.,.12,t)*smoothstep(1.,.88,t); }
+  else if(uKind>5.5){ float t=clamp((uF-a.y*.36)/.64,0.,1.), g=t*8.5+a.x*6.283, R=.05+.2*a.z; p=vec2(mix(-W-.35,W+.35,t)+cos(g)*R*1.2,.16-.3*sin(t*3.14)+sin(g)*R*.8+(a.w-.5)*.42); s=(.02+.042*a.w*a.w+(a.z>.9?.06:0.))*(uSpec>1.5&&uSpec<2.5?.5:1.); k=smoothstep(0.,.12,t)*smoothstep(1.,.88,t); }
   else { p=uP.xy+uSc*(a.xy-uP.zw); s=uSc*b.x; k=b.y*(.9+.1*sin(uT*2.3+a.z*30.)); }
   gl_Position=vec4((p.x+uShift)*2.*uRes.y/uRes.x,-p.y*2.,0.,1.); gl_PointSize=clamp(s*uRes.y,1.5,600.); k*=uAl; }`;
   const PFRAG = `#version 300 es
@@ -133,7 +133,12 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
 
   // ---- engine ----
   let cv, gl, W = 0, H = 0, w = .8, shift = 0, X = 1.2, Q = 1, base = 1, z = 1, goal = 1, v = 0, last = 0, clock = 20, raf = 0, ok = false, onMove = null, flight = null, calm = 1, calmTo = 1;
-  const prog = {}, tex = { m: [], h: [] }, fb = {}, par = [0, 0], aim = [0, 0], still = matchMedia('(prefers-reduced-motion:reduce)');
+  const prog = {}, tex = { m: [], h: [] }, fb = {}, par = [0, 0], aim = [0, 0];
+  // Motion. A choice made with the button wins. Otherwise follow the device: one set to reduce motion holds
+  // still between taps, but a tap still plays the change of scene. "off" swaps that for a plain fade.
+  const device = matchMedia('(prefers-reduced-motion:reduce)'); let choice = ''; try { choice = localStorage.motion || ''; } catch (e) {}
+  const still = { get matches() { return choice ? choice === 'off' : device.matches; } };
+  const wake = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); };
   let noise, pbuf, lbuf, vaoP, vaoL, vaoN, baked = 0, bakeKey = '';
   const compile = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.linkProgram(p);
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; } return { p, u }; };
@@ -171,7 +176,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   // How one scene gives way to the next. Same place: a slow melt while the light and weather change.
   // A new place: the old one folds down like a pop-up book, a gust blows through, and the new one springs up.
   const back = t => { t = clamp(t); return 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2); }, wind = t => { t = clamp(t); return t * t * (2.4 * t - 1.4); }, span = (f, a, b) => clamp((f - a) / (b - a)), out = t => 1 - Math.pow(1 - t, 3);
-  const GUST = [[3, '#ffe9a0', .45], [1, '#a8d84a', 1], [0, '#ffb84a', 1], [0, '#ffb84a', 1], [2, '#f2f7ff', .7], [2, '#f2f7ff', 1], [3, '#ffd9a0', .4], [2, '#cfe4e8', .5], [2, '#e8f4ff', 1], [3, '#ffd28a', .6], [3, '#fff0b8', 1], [1, '#ffb3cc', .7], [1, '#ff9fc6', 1]];
+  const GUST = [[3, '#ffe9a0', .8], [1, '#a8d84a', 1], [0, '#ffb84a', 1], [0, '#ffb84a', 1], [2, '#f2f7ff', 1], [2, '#f2f7ff', 1], [3, '#ffd9a0', .8], [2, '#cfe4e8', .8], [2, '#e8f4ff', 1], [3, '#ffd28a', .85], [3, '#fff0b8', 1], [1, '#ffb3cc', 1], [1, '#ff9fc6', 1]];
   function camera() {                               // where each scene sits for the current place on the journey
     const i = min(LAST - 1, floor(z)), f = z - i, a = heroOf(i), b = heroOf(i + 1), pa = Art.S[i].place, pb = Art.S[i + 1].place, soft = pa === pb, level = { 4: .15, 5: .285 };
     const F = [b[0], b[1] + b[2] * (level[pb] || .4)], from = [a[0], a[1] + a[2] * (level[pa] || .4)], o = { i, f, soft, h0: a, h1: b, ox0: [0, 0, 0, 0], oy0: [0, 0, 0, 0], ox1: [0, 0, 0, 0], oy1: [0, 0, 0, 0], z0: [1, 1, 1, 1], z1: [1, 1, 1, 1], tide: 0 };
@@ -206,32 +211,32 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
     pts(3, some(3, 7, 11, 12), l.near, 20); pts(4, C.soft && n === 4 ? 1 : some(4, 5), [.62, .5, .64], 40, { uP: [...sm3(...Art.S[4].smoke), 0, 0], uSc: hs3[0][2] * hs3[1][3] });
     pts(0, max(some(1), some(2) * .8, some(11, 12, 7) * .35), l.sunC, 230 * few); pts(2, max(some(0), some(4), some(13) * .8, some(1) * .2), [1, .86, .36], 70 * few);
     pts(1, max(some(3), some(2) * .12, some(11) * .25), l.sunC, (some(3) > .3 ? 90 : 26) * few, { uSpec: 0 }); pts(1, some(12), hex('#ffc2d8'), 90 * few, { uSpec: 1 });
-    pts(8, some(5), [.95, .97, 1], 330 * few); pts(7, some(8), [.7, .8, .85], 300 * few); if (C.f > .001 && C.f < .999) pts(6, G[2], hex(G[1]), (C.soft ? 150 : 400) * few, { uSpec: G[0], uF: C.f });
+    pts(8, some(5), [.95, .97, 1], 330 * few); pts(7, some(8), [.7, .8, .85], 300 * few); if (C.f > .001 && C.f < .999) pts(6, G[2], hex(G[1]), (C.soft ? 280 : 400) * few, { uSpec: G[0], uF: C.f });
     gl.bindVertexArray(vaoL); for (const [i, h, Z, al, fn] of [[n, C.h0, C.z0, C.soft ? 1 - a1 : a1 < .999 ? clamp(1 - C.oy0[3] * 9) : 0, at0], [n + 1, C.h1, C.z1, C.soft ? a1 : a1 && clamp(1 - abs(C.oy1[3]) * 9) * clamp(C.z1[3] * 2 - 1), at1]]) { const G = Art.S[i].lights; if (!G || al < .02) continue; gl.bindBuffer(gl.ARRAY_BUFFER, lbuf); const m = motion(i)[1], q = G.flatMap(([x, y, s], j) => { const dy = y - .285; return [x * cos(m) - dy * sin(m), x * sin(m) + dy * cos(m) + .285, j * .37, 0, s * (i > 10 ? .3 : .42), i === 11 ? .16 : .34, 0, 0]; }); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(q), gl.DYNAMIC_DRAW); pts(5, al, [1, .66, .28], G.length, { uP: [...fn(0, 0), 0, 0], uSc: h[2] * Z[3] }); }
     gl.disable(gl.BLEND); gl.bindVertexArray(vaoN); bind(1, S.t); gl.generateMipmap(gl.TEXTURE_2D); const sunny = sun[2] > .28, src = sunny ? sun : moon;
     pass(prog.rays, ry, { uS: 1, uL: [src[0], src[1], l.rays * (sunny ? 1 : .5)], uOcc: sunny ? .42 : .3 }); bind(2, ry.t); pass(prog.post, null, { uS: 1, uR: 2, uDim: mix(1, l.dim, calm) });
   }
 
   // ---- movement: eases off gently, and keeps its pace when tapped again mid-way ----
-  const EASE = 1, TOP = .62; let seen = 0, avg = 16, lazy = false;                  // lazy: too slow to keep moving, so hold still between changes
+  const EASE = 1; let swap = 0, seen = 0, avg = 16, lazy = false;                  // lazy: too slow to keep moving, so hold still between changes
   function advance(dt) {
     if (flight) { flight.t = min(1, flight.t + dt / flight.s); const k = flight.t, e = (1 - cos(PI * Math.pow(k, .9))) / 2; z = mix(flight.a, goal, e); if (k >= 1) { const d = flight.done; flight = null; v = 0; z = goal; d && d(); } }
-    else if (z !== goal) { const o = 2 / EASE, x = o * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), d = clamp(z - goal, -TOP * EASE, TOP * EASE), t = z - d, h = (v + o * d) * dt; v = (v - o * h) * e; z = t + (d + h) * e; if (abs(z - goal) < .0006 && abs(v) < .003) { z = goal; v = 0; } }
+    else if (z !== goal) { const o = 2 / EASE, x = o * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), top = .46 * max(1, abs(z - goal)) * EASE, d = clamp(z - goal, -top, top), t = z - d, h = (v + o * d) * dt; v = (v - o * h) * e; z = t + (d + h) * e; if (abs(z - goal) < .0006 && abs(v) < .003) { z = goal; v = 0; } }
     for (const i of [0, 1]) par[i] += (aim[i] - par[i]) * (1 - exp(-dt * 2.6)); clock += dt; calm += (calmTo - calm) * (1 - exp(-dt * 1.6));
   }
   const moving = () => flight || z !== goal;
   function loop(now) {
-    raf = requestAnimationFrame(loop); if (!ok) return; const gap = now - last; if (!moving() && calm > .99 && lazy) { last = now; return; } if (!moving() && calm > .99 && gap < 30 && hypot(aim[0] - par[0], aim[1] - par[1]) < .02) return; last = now; const dt = min(flight ? .3 : .05, gap / 1000);
+    raf = requestAnimationFrame(loop); if (!ok) return; if (still.matches && !moving() && calm > .99) { cancelAnimationFrame(raf); return frame(); } const gap = now - last; if (!moving() && calm > .99 && lazy) { last = now; return; } if (!moving() && calm > .99 && gap < 30 && hypot(aim[0] - par[0], aim[1] - par[1]) < .02) return; last = now; const dt = min(flight ? .3 : .12, gap / 1000);
     if (gap < 1000) { avg += (gap - avg) * .05; if (++seen > 45) { const slowNow = avg > (moving() ? 30 : 46); if (slowNow && Q > .5) { Q = max(.5, Q * .8); resize(); } else if (slowNow && avg > 90) lazy = true; seen = slowNow ? 0 : 20; avg = slowNow ? 24 : avg; } }  // eases resolution down on slower devices
     advance(dt); draw(); if (onMove) onMove(z, moving());
   }
   function frame() { draw(); if (onMove) onMove(z, false); }
   function to(g) {
     const n = rest(g); if (n === goal) return; goal = n; if (flight) { flight.a = z; flight.t = 0; return; } if (!ok) { z = goal; if (onMove) onMove(z, false); return; }
-    if (still.matches) { cv.style.transition = 'opacity .5s'; cv.style.opacity = 0; setTimeout(() => { z = goal; frame(); cv.style.opacity = 1; }, 500); }
+    if (choice === 'off') { clearTimeout(swap); cv.style.transition = 'opacity .7s'; cv.style.opacity = 0; swap = setTimeout(() => { z = goal; v = 0; frame(); cv.style.opacity = 1; }, 700); } else if (still.matches) wake();
   }
   // the opening: fall forward through every generation, from the old country to the acorn
-  const fly = (from, s, done) => { if (!ok || still.matches) return done(); z = from; calm = calmTo = 0; flight = { a: from, t: 0, s, done: () => { calmTo = 1; done(); } }; };
+  const fly = (from, s, done) => { if (!ok) return done(); if (still.matches) wake(); z = from; calm = calmTo = 0; flight = { a: from, t: 0, s, done: () => { calmTo = 1; done(); } }; };
   function start(el, g, opt = {}) {
     cv = el; z = goal = rest(g); onMove = opt.onMove; const ready = opt.ready || (() => { }); let f0 = false; const go = () => { if (!f0) { f0 = true; ready(ok); } };
     try { gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (gl) { setup(); ok = true; } } catch (e) { console.warn('Backdrop:', e); ok = false; }
@@ -245,6 +250,6 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   }
   const drift = { m: [0, 0], p: [0, 0] }, nudge = () => { if (still.matches) return; aim[0] = drift.m[0] + drift.p[0]; aim[1] = drift.m[1] + drift.p[1]; };
   const pan = (x, y) => { drift.p = [Math.tanh(x / 900) * 1.6, Math.tanh(y / 900) * .8]; nudge(); };      // the view shifts a little as you drag the tree
-  return { start, to, fly, pan, skip: () => { if (flight) flight = { ...flight, a: z, t: 0, s: 1.4 }; }, z: () => z, name: () => Art.S[Math.round(z)].name, nameAt: g => Art.S[rest(g)].name, rest: g => rest(g),
+  return { start, to, quiet: () => still.matches, motion: on => { choice = on ? 'on' : 'off'; try { localStorage.motion = choice; } catch (e) {} if (on) wake(); }, fly, pan, skip: () => { if (flight) flight = { ...flight, a: z, t: 0, s: 1.4 }; }, z: () => z, name: () => Art.S[Math.round(z)].name, nameAt: g => Art.S[rest(g)].name, rest: g => rest(g),
     at: (n, t) => { cancelAnimationFrame(raf); flight = null; v = 0; z = goal = n; if (t != null) clock = t; draw(); }, calm: c => { calm = calmTo = c; }, state: () => ({ Q, avg, baked, ok }) };
 })();

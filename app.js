@@ -585,7 +585,8 @@ function yearsUp(id) {
 const near10 = y => Math.round(y / 10) * 10;
 function caption() {
   when0 = yearsUp(chart?.getMainDatum()?.id || HOME);
-  const y = when0[anc], el = $('#place'), html = `<b>${esc(Backdrop.nameAt(anc))}</b><span>${anc} generation${anc === 1 ? '' : 's'} back${y ? ` · around ${near10(y)}` : ''}</span>`;
+  // the time frame of the top row; where its dates are missing, all we know is that it was earlier
+  const y = when0[anc], old = when0.slice(0, anc).filter(Boolean).pop(), el = $('#place'), text = y ? `Around ${near10(y)}` : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
   if (el.innerHTML === html) return;
   el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in');
 }
@@ -595,10 +596,10 @@ function yearAt(z) { // the year for a point on the journey, between the generat
   if (!a || !b) return (a || b || [])[1]; return Math.round(a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]));
 }
 let zoomEl = null;
-function onMove(z) {
+function onMove(z, moving) {
+  document.body.classList.toggle('changing', !!moving && Math.abs(z - Backdrop.rest(anc)) > .16);   // the cards step back while the scene changes
   if (document.body.classList.contains('opening')) {
-    const y = yearAt(z), n = Backdrop.name(); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y;
-    if ($('#opPlace').textContent !== n) $('#opPlace').textContent = n; return;
+    const y = yearAt(z); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y; return;
   }
   if (!zoomEl?.isConnected) zoomEl = [...document.querySelectorAll('#FamilyChart *')].find(e => e.__zoom);
   if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomEl.clientWidth / 2, t.y - zoomEl.clientHeight / 2); }
@@ -606,13 +607,16 @@ function onMove(z) {
 const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { ready, onMove }));
 // The opening: fall forward from the oldest generation we know to the present, then the tree appears.
 function opened() { document.body.classList.remove('opening', 'flying'); }
-function fly() {
+function fly(asked) {
   let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y) top = g; });
-  if (top < 3 || matchMedia('(prefers-reduced-motion:reduce)').matches) return opened();
+  if (top < 3 || (Backdrop.quiet() && !asked)) return opened();
   document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * .8, opened);
 }
 $('#opSkip').onclick = () => Backdrop.skip();
-$('#brand').onclick = () => { if (!document.body.classList.contains('opening') && chart) { if (anc !== 2) depth(2, pro); fly(); } };
+$('#brand').onclick = () => { if (!document.body.classList.contains('opening') && chart) { if (anc !== 2) depth(2, pro); fly(true); } };
+const motionBtn = () => { const on = !Backdrop.quiet(); $('#motion').textContent = on ? 'Motion on' : 'Motion off'; $('#motion').setAttribute('aria-pressed', on); document.documentElement.classList.toggle('less-motion', !on); };
+$('#motion').onclick = () => { Backdrop.motion(Backdrop.quiet()); motionBtn(); };
+motionBtn();
 async function restart() {
   await refreshAuth();
   await loadPeople();
