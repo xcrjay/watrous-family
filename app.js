@@ -609,7 +609,7 @@ function opened() { document.body.classList.remove('opening', 'flying'); }
 function fly() {
   let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y) top = g; });
   if (top < 3 || matchMedia('(prefers-reduced-motion:reduce)').matches) return opened();
-  document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * 1.15, opened);
+  document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * .8, opened);
 }
 $('#opSkip').onclick = () => Backdrop.skip();
 $('#brand').onclick = () => { if (!document.body.classList.contains('opening') && chart) { if (anc !== 2) depth(2, pro); fly(); } };
