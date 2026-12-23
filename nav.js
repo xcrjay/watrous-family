@@ -1,11 +1,11 @@
-// Finding your way in a big tree: a map of all of it, names that stay readable from far away,
+// Finding your way in a big tree: a map of all of it, a pointer back to the middle,
 // and a walk from one person to another that keeps the destination in sight.
 const Nav = (() => {
-  const FAR = .45, NEAR = .92;               // below FAR a card can't be read, so signs take over; NEAR is a comfortable reading size
+  const NEAR = .92;                          // a comfortable reading size
   const $ = s => document.querySelector(s), el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
   const phone = () => innerWidth < 900, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  let app, wrap, signs, home, goal, map, art, pane, bar, walk = null, playing = 0, showing = 0;
-  let zoomed = null, nodes = [], byId = {}, box = null, W = 0, H = 0, T = { x: 0, y: 0, k: 1 }, up = new Map(), blocks = [], picked = 0, frame = 0, fit = null, base = T, floor = 0;
+  let app, wrap, home, goal, map, art, pane, bar, walk = null, playing = 0, showing = 0;
+  let zoomed = null, nodes = [], byId = {}, box = null, W = 0, H = 0, T = { x: 0, y: 0, k: 1 }, frame = 0, fit = null, floor = 0, corner = null;
 
   // ---------- the camera ----------
   const free = () => ({ x: W / 2, y: phone() ? (H - 92) * .5 : H * .54 });
@@ -25,34 +25,12 @@ const Nav = (() => {
     const z = [...document.querySelectorAll('#FamilyChart, #FamilyChart *')].find(e => e.__zoomObj);
     if (z && z !== zoomed) { zoomed = z; z.__zoomObj.on('zoom.nav', e => { T = e.transform; if (!frame) frame = requestAnimationFrame(moved); }); }
     if (z) T = d3.zoomTransform(z);
-    size(); drawMap(); drawRoute(); pick(); place();
+    size(); drawMap(); drawRoute(); place();
   }
-  function size() { W = wrap.clientWidth; H = wrap.clientHeight; const o = wrap.getBoundingClientRect();
-    blocks = [map, $('.ctrl'), bar, $('.legend'), $('#place b')].filter(e => e && e.offsetWidth).map(e => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; });
+  function size() { W = wrap.clientWidth; H = wrap.clientHeight; const o = wrap.getBoundingClientRect(), r = map.getBoundingClientRect(); corner = [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top];
     const under = [$('.ctrl'), bar].find(e => e.offsetWidth); floor = under ? under.getBoundingClientRect().top - o.top : H;
   }
-  function moved() { frame = 0; place(); if (performance.now() - picked > 160 && !(base && T.k === base.k)) pick(); else { clearTimeout(moved.t); moved.t = setTimeout(pick, 170); } }
-
-  // ---------- signs: names that stay the same size however far out you are ----------
-  let pen = null; const under = id => app.year(app.person(id)) || app.rel(id), wide = id => { pen ||= document.createElement('canvas').getContext('2d'); const of = (font, s) => { pen.font = font; return pen.measureText(s).width; }; return Math.min(172, Math.max(of('600 14px Spectral, Georgia, serif', app.person(id).name), of('12px Inter, sans-serif', under(id))) + 28); };
-  function worth(n) { const p = app.person(n.data.id), id = n.data.id, r = walk && walk.at[id] !== undefined;
-    return (id === app.main() ? 90 : 0) + (walk && id === walk.end ? 100 : 0) + (r ? 40 : 0) + (p.color === 'purple' ? 50 : p.color === 'blue' ? 18 : 4) + (up.has(id) ? 12 : 0) + (p.hollow ? -3 : 0); }
-  function pick() {
-    picked = performance.now(); const keep = new Map();
-    if (T.k < FAR) {
-      const most = phone() ? 9 : 26, taken = blocks.slice(), hit = r => taken.some(t => r[0] < t[2] + 6 && r[2] > t[0] - 6 && r[1] < t[3] + 5 && r[3] > t[1] - 5);
-      const seen = Object.values(byId).map(n => ({ n, x: n.x * T.k + T.x, y: n.y * T.k + T.y })).filter(o => o.x > 0 && o.x < W && o.y > 0 && o.y < H - (phone() ? 92 : 0)).map(o => (o.w = worth(o.n), o)).sort((a, b) => b.w - a.w);
-      const lift = [0, -54, -104, 54, -154, 104, -204, -254];               // no room on the spot? hang it above or below, on a stem
-      for (const o of seen) { if (keep.size >= most) break; const id = o.n.data.id, w = wide(id) / 2, x = clamp(o.x, w + 5, W - w - 5); if (Math.abs(x - o.x) > w - 8) continue;
-        const was = up.get(id), dy = (was ? [was.dy, ...lift] : lift).find(d => { const y = o.y + d; return y > 26 && y < H - 26 && !hit([x - w, y - 21, x + w, y + 21]); }); if (dy === undefined) continue;
-        taken.push([x - w, o.y + dy - 21, x + w, o.y + dy + 21]); keep.set(id, { n: o.n, dy, dx: x - o.x }); }
-    }
-    for (const [id, s] of up) if (!keep.has(id)) { s.e.remove(); s.stem.remove(); up.delete(id); }
-    for (const [id, { n, dy, dx }] of keep) { let s = up.get(id); const p = app.person(id);
-      if (!s) { s = { e: el('button', '', `<b>${app.esc(p.name)}</b><small>${app.esc(under(id))}</small>`) }; s.e.dataset.id = id; s.stem = el('i', 'stem'); signs.prepend(s.stem); signs.append(s.e); up.set(id, s); }
-      s.n = n; s.dy = dy; s.dx = dx; s.stem.style.height = Math.abs(dy) + 'px'; s.e.className = `sign ${p.color || ''}${walk && walk.at[id] !== undefined ? ' route' : ''}${id === (walk ? walk.end : app.main()) ? ' key' : ''}`; }
-    base = null; place();
-  }
+  function moved() { frame = 0; place(); }
 
   // ---------- beacons: which way to someone who is off the screen ----------
   function beacon(e, id, label) {
@@ -62,14 +40,12 @@ const Nav = (() => {
     if (e.dataset.key !== label) { e.dataset.key = label; e.innerHTML = label; e.size = 0; } e.hidden = false; e.dataset.id = id;
     const w = (e.size ||= e.offsetWidth) / 2 + 12, top = phone() ? 118 : 112, end = floor - 32, cx = W / 2, cy = (top + end) / 2, dx = x - cx, dy = y - cy;
     const f = Math.min(dx ? (dx > 0 ? W - w - cx : cx - w) / Math.abs(dx) : 9, dy ? (dy > 0 ? end - cy : cy - top) / Math.abs(dy) : 9, 1);
-    let px = cx + dx * f, py = cy + dy * f; const m = blocks[0]; if (m && px + w > m[0] && py + 24 > m[1] && py - 24 < m[3]) py = m[1] > H / 2 ? m[1] - 32 : m[3] + 32;
+    let px = cx + dx * f, py = cy + dy * f; const m = corner; if (m && px + w > m[0] && py + 24 > m[1] && py - 24 < m[3]) py = m[1] > H / 2 ? m[1] - 32 : m[3] + 32;
     e.style.transform = `translate(${px}px,${py}px) translate(-50%,-50%)`; e.firstElementChild.style.transform = `rotate(${Math.atan2(dy, dx) * 180 / Math.PI + 90}deg)`;
   }
   const point = (name, sub) => `<i>▲</i><span><b>${app.esc(name)}</b><small>${app.esc(sub)}</small></span>`;
   function place() {
     if (!zoomed || !box) return;
-    if (base && base.k === T.k) signs.style.transform = `translate(${T.x - base.x}px,${T.y - base.y}px)`;      // just sliding: move them all at once
-    else { base = T; signs.style.transform = ''; for (const s of up.values()) { const x = s.n.x * T.k + T.x, y = s.n.y * T.k + T.y; s.e.style.transform = `translate(${x + s.dx}px,${y + s.dy}px) translate(-50%,-50%)`; s.stem.style.transform = `translate(${x}px,${y + Math.min(0, s.dy)}px)`; } }
     const m = app.main(), here = walk && walk.steps[walk.i];
     if (walk) { const n = walk.legEnd(), left = walk.steps.length - 1 - walk.i; beacon(goal, n, point(app.person(walk.end).name, n === walk.end ? `${left} step${left === 1 ? '' : 's'} to go` : `through ${app.person(n).name}`)); } else goal.hidden = true;
     beacon(home, walk ? here.leg || phone() ? null : walk.steps[0].id : m, point(app.you(walk ? walk.steps[0].id : m), walk ? 'where you started' : 'back to the middle'));
@@ -134,30 +110,29 @@ const Nav = (() => {
     const r = bar.querySelector('input'); r.value = i; r.style.setProperty('--p', i / r.max * 100 + '%'); r.setAttribute('aria-valuetext', `${p.name}, step ${i} of ${r.max}`);
     bar.querySelector('.prev').disabled = !i; bar.querySelector('.next').disabled = !left; if (!left) stop();
     look(byId[s.id], phone() ? .78 : NEAR, first ? 900 : far > 1 ? 420 : 750);
-    size(); drawMap(); drawRoute(); pick();
+    size(); drawMap(); drawRoute(); place();
     app.scene(i <= walk.gen ? i : Math.max(1, walk.gen - (i - walk.gen)), s.id);
     clearTimeout(showing); showing = setTimeout(() => app.show(s.id), 280);           // the panel follows once you settle
   }
   function stop() { clearTimeout(playing); playing = 0; const b = bar.querySelector('.play'); b.textContent = 'Play'; b.setAttribute('aria-pressed', false); }
   function play() { if (playing) return stop(); if (walk.i === walk.steps.length - 1) step(0); const b = bar.querySelector('.play'); b.textContent = 'Pause'; b.setAttribute('aria-pressed', true); const on = () => { step(walk.i + 1); if (walk && walk.i < walk.steps.length - 1) playing = setTimeout(on, 2100); else stop(); }; playing = setTimeout(on, 350); }
-  function end(quiet) { if (!walk) return; stop(); clearTimeout(showing); walk = null; bar.hidden = true; document.body.classList.remove('walking'); size(); drawRoute(); drawMap(); pick(); if (!quiet) app.scene(null); }
+  function end(quiet) { if (!walk) return; stop(); clearTimeout(showing); walk = null; bar.hidden = true; document.body.classList.remove('walking'); size(); drawRoute(); drawMap(); place(); if (!quiet) app.scene(null); }
 
   function init(a) {
     app = a; wrap = $('.treewrap');
-    signs = el('div', 'signs'); home = el('button', 'beacon'); goal = el('button', 'beacon goal'); home.hidden = goal.hidden = true;
+    home = el('button', 'beacon'); goal = el('button', 'beacon goal'); home.hidden = goal.hidden = true;
     map = el('div', 'map', '<canvas></canvas><div class="pane"></div><button class="fold"></button>'); map.setAttribute('role', 'group'); map.setAttribute('aria-label', 'Map of the whole tree'); art = map.querySelector('canvas'); pane = map.querySelector('.pane');
     bar = el('div', 'walk', `<div class="wt"></div><button class="stop" aria-label="End the walk">✕</button><div class="wr"><button class="prev" aria-label="Previous person">‹ Back</button><div class="rail"><div class="marks"></div><input type="range" min="0" value="0" step="1" aria-label="Where you are on the walk"></div><button class="next" aria-label="Next person">Next ›</button><button class="play">Play</button></div>`); bar.hidden = true;
-    wrap.append(signs, home, goal, map, bar);
+    wrap.append(home, goal, map, bar);
     let on = true; try { on = localStorage.map !== 'off'; } catch (e) {} mapOn(on);
-    map.querySelector('.fold').onclick = () => { const o = map.classList.contains('off'); mapOn(o); try { localStorage.map = o ? 'on' : 'off'; } catch (e) {} size(); drawMap(); pick(); };
+    map.querySelector('.fold').onclick = () => { const o = map.classList.contains('off'); mapOn(o); try { localStorage.map = o ? 'on' : 'off'; } catch (e) {} size(); drawMap(); place(); };
     let drag = false; art.addEventListener('pointerdown', e => { if (!fit) return; drag = true; art.setPointerCapture(e.pointerId); steer(e); }); art.addEventListener('pointermove', e => drag && steer(e)); for (const n of ['pointerup', 'pointercancel']) art.addEventListener(n, () => drag = false);
-    signs.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; visit(b.dataset.id); });
     home.onclick = () => walk ? step(0) : look(byId[home.dataset.id], readable()); goal.onclick = () => walk && step(walk.steps.length - 1);
     bar.querySelector('.prev').onclick = () => { stop(); step(walk.i - 1); }; bar.querySelector('.next').onclick = () => { stop(); step(walk.i + 1); }; bar.querySelector('.play').onclick = play; bar.querySelector('.stop').onclick = () => end();
     bar.querySelector('input').addEventListener('input', e => { stop(); step(+e.target.value); });
     $('#FamilyChart').addEventListener('pointerdown', () => playing && stop());
     addEventListener('keydown', e => { if (!walk || e.target.closest('input,textarea,select,dialog')) return; const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); stop(); step(walk.i + d); } else if (e.key === 'Escape') end(); });
-    let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!box) return; size(); drawMap(); pick(); }, 150); });
+    let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!box) return; size(); drawMap(); place(); }, 150); });
   }
   // go and look at someone already on show, without redrawing the tree around them
   function visit(id) { if (walk && walk.at[id] !== undefined) { stop(); return step(walk.at[id]); } look(byId[id], readable()); app.show(id); }

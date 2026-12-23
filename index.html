@@ -113,15 +113,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
 @media(max-width:899px){.legend{display:none}.ctrl{bottom:calc(var(--peek) + 12px)}}
 </style>
 <style>
-.signs{position:absolute;inset:0;z-index:2;pointer-events:none;will-change:transform}
-.sign{position:absolute;left:0;top:0;max-width:172px;height:42px;padding:3px 11px 4px 13px;border:1px solid #ffffff40;border-left:5px solid var(--c,var(--grey));border-radius:9px;background:#0c1316f2;color:var(--ink);text-align:left;pointer-events:auto;box-shadow:0 3px 10px #000a;animation:signin .3s}
-.sign.blue{--c:var(--blue)}.sign.purple{--c:var(--purple)}.sign.yellow{--c:var(--gold)}
-.sign.route{border-color:var(--gold)}.sign.key{background:var(--gold);color:#241a05;border-color:#fff3d6;z-index:2}.sign.key small{color:#4a3710}
-.stem{position:absolute;left:0;top:0;width:1.5px;background:var(--gold);opacity:.8}
-.sign b,.sign small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sign b{font:600 14px/18px Spectral,Georgia,serif}.sign small{font-size:12px;line-height:15px;color:var(--mute)}
-.sign:hover{border-color:var(--gold);z-index:3}.sign:focus-visible,.beacon:focus-visible,.map button:focus-visible,.walk button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-@keyframes signin{from{opacity:0}}
+.beacon:focus-visible,.map button:focus-visible,.walk button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .beacon{position:absolute;left:0;top:0;z-index:4;display:flex;align-items:center;gap:9px;max-width:230px;min-height:46px;padding:4px 14px 5px 11px;border-radius:999px;border:1px solid #ffffff45;background:#0c1316f2;color:var(--ink);text-align:left;box-shadow:0 6px 20px #0009}
 .beacon[hidden],.walk[hidden]{display:none}
 .beacon i{font-style:normal;color:var(--gold);font-size:17px;line-height:1}.beacon span{min-width:0}
@@ -152,8 +144,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
 #FamilyChart path.way{fill:none;stroke:var(--gold);stroke-width:4px;vector-effect:non-scaling-stroke;pointer-events:none}#FamilyChart path.way.glow{stroke-width:13px;opacity:.28}
 .tc.way{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 10px 26px #0009}.tc.here{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 44px #f2bd5c80,0 12px 30px #0009}
 .walking .f3 div.card-main .tc:not(.here){outline:0;box-shadow:0 10px 26px #0009}
-.signs,.beacon,.map,.walk{transition:opacity 1.3s}.opening .signs,.opening .beacon,.opening .map,.opening .walk{opacity:0!important;visibility:hidden;pointer-events:none}
-.changing .signs{opacity:.16;transition:opacity .45s}
+.beacon,.map,.walk{transition:opacity 1.3s}.opening .beacon,.opening .map,.opening .walk{opacity:0!important;visibility:hidden;pointer-events:none}
 @media(max-width:899px){
  .ctrl{max-width:calc(100% - 24px)}
  .map{right:10px;top:8px;bottom:auto;width:156px;height:92px;padding:5px 32px 5px 5px}.pane{left:5px;top:5px}
@@ -311,7 +302,7 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/supabase.js"></script>
 <script src="art.js?v=34"></script>
 <script src="world.js?v=34"></script>
-<script src="nav.js?v=36"></script>
+<script src="nav.js?v=37"></script>
 <script src="app.js?v=36"></script>
 </body>
 </html>
