@@ -127,7 +127,12 @@ function crossLinks() {
     lv.append('path').attr('class', 'xlink').attr('fill', 'none').attr('d', `M${n.x},${n.y} V${my} H${px} V${py}`);
   });
 }
-function upd(o) { chart.updateTree(o); markEx(); setTimeout(markEx, 50); setTimeout(markEx, 900); }
+let usual = 2; // how many generations were showing before a walk
+let scene = 2, place = null; // which generation's scenery is showing, and on a walk, whose
+let drawn = 0;
+// Cards on their way out would take their new selves with them, so a redraw that comes quickly after another starts clean.
+const clean = () => d3.selectAll('#FamilyChart .cards_view .card_cont, #FamilyChart .links_view path').interrupt().remove();
+function upd(o) { if (performance.now() - drawn < 1000) clean(); drawn = performance.now(); chart.updateTree(o); markEx(); Nav.tree(chart); setTimeout(markEx, 50); setTimeout(() => { markEx(); Nav.tree(chart); }, 900); }
 function buildTree(main) {
   const g = gender(); G = g;
   VIEW = (me?.person_id && P[me.person_id]) ? me.person_id : (P[JASON] ? JASON : null); upCache = null; relCache = {};
@@ -136,13 +141,16 @@ function buildTree(main) {
   chart = f3.createChart('#FamilyChart', data).setTransitionTime(800).setCardXSpacing(240).setCardYSpacing(140)
     .setOrientationVertical().setAncestryDepth(anc).setProgenyDepth(pro).setShowSiblingsOfMain(true).setDuplicateBranchToggle(true);
   chart.setCardHtml().setCardInnerHtmlCreator(card).setMiniTree(false).setOnHoverPathToMain()
-    .setOnCardClick((e, d) => go(d.data.id, true));
+    .setOnCardClick((e, d) => Nav.on() ? Nav.visit(d.data.id) : go(d.data.id, true));
   chart.updateMainId(main);
-  upd(innerWidth < 900 ? { initial: true, tree_position: 'main_to_middle', scale: .8 } : { initial: true });
+  upd({ initial: true });
+  if (innerWidth < 900) Nav.focus(main);   // a phone starts close enough to read; the map shows the rest
 }
 function go(id, fromTree) {
   if (!P[id]) return;
-  if (id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); pills(); }
+  const walked = Nav.on();
+  if (walked) { Nav.end(); place = null; scene = anc = usual; chart.setAncestryDepth(anc); Backdrop.to(anc); }
+  if (walked || id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); pills(); }
   show(id, !fromTree);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   hideToast();
@@ -208,7 +216,7 @@ function connBox(id) {
   const c = connection(id); if (!c) return '';
   const who = c.start === VIEW ? 'you' : P[c.start].name.split(' ')[0];
   const via = c.ca === c.start || c.ca === id ? '' : ` through ${P[c.ca].name}${c.caSp ? ' & ' + P[c.caSp].name : ''}`;
-  return `<div class="sec"><h3>How ${who === 'you' ? 'you’re' : who + ' is'} connected</h3><div class="conn">${c.start === VIEW ? esc(relOf(id)) + (via ? ', ' : '') : 'Related to ' + esc(P[c.start].name) + (via ? ' ' : '')}${esc(via.trim())}. ${c.gens} steps on the tree.</div><button class="act" data-path="${esc(id)}">See the connection</button></div>`;
+  return `<div class="sec"><h3>How ${who === 'you' ? 'you’re' : who + ' is'} connected</h3><div class="conn">${c.start === VIEW ? esc(relOf(id)) + (via ? ', ' : '') : 'Related to ' + esc(P[c.start].name) + (via ? ' ' : '')}${esc(via.trim())}. ${c.gens} steps on the tree.</div><button class="act" data-walk="${esc(id)}">Walk ${c.start === VIEW && me?.person_id ? 'there' : 'there from ' + esc(first(P[c.start]))}</button> <button class="act g" data-path="${esc(id)}">See it as a list</button></div>`;
 }
 const pc2 = (x, end) => `<button class="pc2 ${esc(P[x].color || '')} ${end ? 'end' : ''}" data-pgo="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(yrs(P[x]))}</small><small>${esc(relOf(x))}</small></button>`;
 function showPath(id) {
@@ -297,6 +305,7 @@ function alertBox(text) { $('#lbBody').innerHTML = `<p style="color:var(--ink);f
 // ---------- editing ----------
 $('#sh').addEventListener('click', async e => {
   const pp = e.target.closest('[data-path]'); if (pp) { showPath(pp.dataset.path); return; }
+  const wk = e.target.closest('[data-walk]'); if (wk) { const c = connection(wk.dataset.walk); hideToast(); if (innerWidth < 900) $('#sheet').classList.remove('open'); if (c && !Nav.on()) usual = Math.min(anc, 14); if (c) Nav.start({ up: [...c.left].reverse().concat(c.ca), down: c.right }); return; }
   const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); if (innerWidth < 900) $('#sheet').classList.remove('open'); return; }
   const t = e.target.closest('[data-tab]'); if (t) { lists(t.dataset.tab); return; }
   if (e.target.closest('#editStory')) { $('#stTitle').textContent = P[sel].name + '’s story'; $('#stBody').value = revs[0]?.body || ''; $('#stMsg').textContent = ''; $('#dStory').showModal(); return; }
@@ -549,7 +558,7 @@ $('#lkBody').addEventListener('click', e => {
 // ---------- controls ----------
 $('#grab').onclick = () => $('#sheet').classList.toggle('open');
 $('#sh').addEventListener('click', e => { if (innerWidth < 900 && e.target.closest('.top')) $('#sheet').classList.toggle('open'); }, true);
-$('#meBtn').onclick = () => { go(HOME); if (anc > 14) depth(2, pro); else upd({ tree_position: 'main_to_middle' }); };
+$('#meBtn').onclick = () => { go(HOME); if (anc > 4) depth(2, pro); else upd({ tree_position: 'main_to_middle' }); };
 $('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
 // how many generations we have above someone
 function topOf(id) {
@@ -572,7 +581,7 @@ function pills() {
 }
 // work out the new tree without drawing it, so frameTree draws it just once
 const measure = () => { chart.store.setOnUpdate(() => {}); chart.updateTree({}); chart.setOnUpdate(); };
-const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); caption(); Backdrop.to(anc); measure(); frameTree(); pills(); };
+const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); scene = anc; caption(); Backdrop.to(anc); measure(); frameTree(); pills(); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro); $('#atop').onclick = () => depth(99, pro);
 // press and hold to keep climbing
 for (const [b, d] of [['#au', -1], ['#ad', 1]]) { let t; const el = $(b), stop = () => clearTimeout(t), again = () => { if (el.disabled) return; depth(anc + d, pro); t = setTimeout(again, 700); };
@@ -594,11 +603,12 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h
 // ---------- start ----------
 // Birth years up the tree from whoever is in the middle, so the view can say when it is.
 let when0 = [], bigYear = '';
+const yearIn = p => +(/\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)) || [])[1];
 function yearsUp(id) {
   const out = []; let row = [id], seen = new Set(row);
   let oldest = 9999;
   for (let g = 0; row.length; g++) {
-    const ys = row.map(x => +(/\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(P[x])) || [])[1]).filter(Boolean).sort((a, b) => a - b);
+    const ys = row.map(x => yearIn(P[x])).filter(Boolean).sort((a, b) => a - b);
     out[g] = ys.length ? oldest = Math.min(oldest, ys[ys.length >> 1]) : null;       // each row back is never later than the one before it
     row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); row.forEach(x => seen.add(x));
   }
@@ -608,7 +618,7 @@ const near10 = y => Math.round(y / 10) * 10;
 function caption() {
   when0 = yearsUp(chart?.getMainDatum()?.id || HOME);
   // the time frame of the top row; where its dates are missing, all we know is that it was earlier
-  const y = when0[anc], old = when0.slice(0, anc).filter(Boolean).pop(), el = $('#place'), text = y ? `Around ${near10(y)}` : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
+  const y = place ? yearIn(P[place]) || when0[scene] : when0[scene], old = when0.slice(0, scene).filter(Boolean).pop(), el = $('#place'), text = y ? `Around ${near10(y)}` : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
   if (el.innerHTML === html) return;
   el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in');
 }
@@ -619,14 +629,20 @@ function yearAt(z) { // the year for a point on the journey, between the generat
 }
 let zoomEl = null, zoomBox = [], passing = false;
 function onMove(z, moving) {
-  if (moving && Math.abs(z - Backdrop.rest(anc)) > 2.5) { const y = yearAt(z), b = $('#place b'); if (y && b) { b.textContent = `Around ${near10(y)}`; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
-  document.body.classList.toggle('changing', !!moving && Math.abs(z - Backdrop.rest(anc)) > .16);   // the cards step back while the scene changes
+  if (!place && moving && Math.abs(z - Backdrop.rest(scene)) > 2.5) { const y = yearAt(z), b = $('#place b'); if (y && b) { b.textContent = `Around ${near10(y)}`; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
+  document.body.classList.toggle('changing', !place && !!moving && Math.abs(z - Backdrop.rest(scene)) > .16);   // the cards step back while the scene changes
   if (document.body.classList.contains('opening')) {
     const y = yearAt(z); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y; return;
   }
   if (!zoomEl?.isConnected || zoomBox[2] !== innerWidth || zoomBox[3] !== innerHeight) { zoomEl = [...document.querySelectorAll('#FamilyChart *')].find(e => e.__zoom); zoomBox = [zoomEl?.clientWidth, zoomEl?.clientHeight, innerWidth, innerHeight]; }   // measured once, since measuring every frame makes the page lay itself out again
   if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomBox[0] / 2, t.y - zoomBox[1] / 2); }
 }
+Nav.init({
+  esc, person: id => P[id], rel: relOf, year: p => (yearIn(p) ? yrs(p).split(' · ')[0] : ''), main: () => chart.getMainDatum().id, still: () => Backdrop.quiet(),
+  you: id => id === me?.person_id ? 'You' : P[id].name, show: id => { if (sel !== id) show(id); history.replaceState(null, '', '#' + id); },
+  hang: (id, up) => { chart.updateMainId(id); anc = Math.max(1, up); pro = Math.min(pro, 2); chart.setAncestryDepth(anc).setProgenyDepth(pro); when0 = yearsUp(id); clean(); upd({ tree_position: 'inherit', transition_time: 0 }); pills(); },
+  scene: (g, id) => { place = g === null ? null : id; scene = g === null ? anc : Math.max(1, g); Backdrop.to(scene); caption(); }
+});
 const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { ready, onMove }));
 // The opening: fall forward from the oldest generation we know to the present, then the tree appears.
 function opened() { document.body.classList.remove('opening', 'flying'); }
@@ -636,7 +652,7 @@ function fly(asked) {
   document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * .8, opened);
 }
 $('#opSkip').onclick = () => Backdrop.skip();
-$('#brand').onclick = () => { if (!document.body.classList.contains('opening') && chart) { if (anc !== 2) depth(2, pro); fly(true); } };
+$('#brand').onclick = () => { if (!document.body.classList.contains('opening') && chart) { if (Nav.on()) go(HOME); if (anc !== 2) depth(2, pro); fly(true); } };
 const motionBtn = () => { const on = !Backdrop.quiet(); $('#motion').textContent = on ? 'Motion on' : 'Motion off'; $('#motion').setAttribute('aria-pressed', on); document.documentElement.classList.toggle('less-motion', !on); };
 $('#motion').onclick = () => { Backdrop.motion(Backdrop.quiet()); motionBtn(); };
 motionBtn();
@@ -645,6 +661,7 @@ async function restart() {
   await loadPeople();
   if (me) { const { count } = await sb.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'open'); openReps = count || 0; }
   const h = location.hash.slice(1), start = P[h] ? h : HOME;
+  Nav.end(); place = null;
   buildTree(start); show(start); caption(); pills();
 }
 Promise.all([restart(), worldReady]).then(() => {
