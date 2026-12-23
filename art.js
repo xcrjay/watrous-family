@@ -8,6 +8,7 @@ const Art = (() => {
   const rgb = (a, b, t) => `rgb(${[0, 1, 2].map(i => mix(a[i], b[i], clamp(t)) | 0).join(',')})`;
   let c, w = .8;                                    // the pen, and half the visible width
   const px = t => t * w;
+  const sheet = (W, H) => { if (typeof document === 'undefined') return new OffscreenCanvas(W, H); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; return cv; };
 
   // ---- drawing kit ----
   const poly = (f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); };
@@ -35,7 +36,7 @@ const Art = (() => {
 
   // ---- the acorn, lit point by point like a solid object ----
   function acornSprite(N = 560) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), im = g.createImageData(N, N), D = im.data;
+    const cv = sheet(N, N); const g = cv.getContext('2d'), im = g.createImageData(N, N), D = im.data;
     const body = v => v < 0 ? 0 : .285 * pow(clamp(1 - pow(v, 3.1)), .56) * (.93 + .1 * sin(v * 2.6)) + (v > .9 ? .012 * (1 - v) * 10 : 0);
     const cup = v => .345 * pow(clamp(1 - pow(abs(v), 2.3)), .5);
     const l = [-.56, -.62, .55], Lh = [-.35, -.42, .84];
@@ -61,7 +62,7 @@ const Art = (() => {
 
   // ---- a whole oak, grown branch by branch, lit from a low sun on its left ----
   function oakSprite(N = 1300, sunny = 1, bare = 0) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = N; const keep = c; c = cv.getContext('2d'); c.scale(N, N); c.lineCap = 'round';
+    const cv = sheet(N, N); const keep = c; c = cv.getContext('2d'); c.scale(N, N); c.lineCap = 'round';
     let sd = 3; const limb = (x, y, a, l, wd, d) => { const b = (rnd(sd++) - .5) * .9, mx = x + sin(a + b) * l * .5, my = y - cos(a + b) * l * .5, ex = x + sin(a) * l, ey = y - cos(a) * l;
       for (const [k, col, o] of [[1, '#17100d', 0], [.26, bare ? '#dfe9fb' : `rgba(255,170,92,${.6 * sunny})`, -.34]]) { c.lineWidth = wd * k; c.strokeStyle = col; c.beginPath(); c.moveTo(x + wd * o, y); c.quadraticCurveTo(mx + wd * o, my, ex + wd * o * .6, ey); c.stroke(); }
       if (!d) return; const n = 2 + (rnd(sd++) > .45); for (let i = 0; i < n; i++) limb(ex, ey, clamp(a * .9 + (i / (n - 1) - .5) * 1.15 + (rnd(sd++) - .5) * .5, -1.8, 1.8), l * (.68 + .2 * rnd(sd++)), wd * .6, d - 1); };
@@ -362,10 +363,12 @@ const Art = (() => {
     stop('The dragon ship', 15), stop('Northern lights', 15, { subject: () => drakkar('night') }), stop('Into the mist', 15, { subject: () => drakkar('mist') }),
     stop('The hall by firelight', 16, { lights: [[.01, .345, .9], [.21, .21, .6]] }), stop('Morning at the hall', 16, { subject: () => hall(0) }),
     stop('The first stones', 17), stop('First light', 17, { subject: () => stones(1) })];
-  const make = (W, H) => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; c = cv.getContext('2d'); return cv; };
+  const make = (W, H) => { const cv = sheet(W, H); c = cv.getContext('2d'); return cv; };
   return { S: STOPS, places: S.length,
     // red, green and blue hold the far, middle and near silhouettes, so one picture carries all three
     masks(i, half, X, res) { w = half; const cv = make(Math.round(2 * X * res), Math.round(1.2 * res)); c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height); c.globalCompositeOperation = 'lighter'; c.setTransform(res, 0, 0, res, X * res, .62 * res);
       ['far', 'mid', 'near'].forEach((k, n) => { const one = ['#f00', '#0f0', '#00f'][n]; STOPS[i].paint[k](one); }); return cv; },
-    subject(i, N) { const cv = make(N, N); c.setTransform(N, 0, 0, N, N / 2, N / 2); c.lineJoin = 'round'; STOPS[i].subject(); return cv; } };
+    subject(i, N, half) { if (half) w = half; const cv = make(N, N); c.setTransform(N, 0, 0, N, N / 2, N / 2); c.lineJoin = 'round'; STOPS[i].subject(); return cv; } };
 })();
+// world.js also runs this file as a worker, so the painting never holds up the page.
+if (typeof document === 'undefined') onmessage = ({ data: { id, kind, args } }) => { try { const im = Art[kind](...args).transferToImageBitmap(); postMessage({ id, im }, [im]); } catch (e) { postMessage({ id, err: String(e) }); } };

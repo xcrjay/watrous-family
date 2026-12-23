@@ -82,11 +82,13 @@ void main(){ vec2 p=vec2((gl_FragCoord.x-.5*uRes.x)/uRes.y-uShift, .5-gl_FragCoo
     c=mix(c,cc,dn*.86*smoothstep(0.,.16,uHz-p.y+.03)); }
   if(uBow>.01){ float d=length((p-vec2(-.04,.42))*vec2(.92,1.))-.6, t=clamp(d/.075+.5,0.,1.); vec3 bc=clamp(abs(fract(vec3(1.,.667,.333)+(1.-t)*.78)*6.-3.)-1.,0.,1.); c=mix(c,bc*.75+.3,uBow*.5*smoothstep(0.,.2,t)*smoothstep(1.,.8,t)*smoothstep(.1,-.12,p.y)); }
   o=vec4(c*.5+(h1(gl_FragCoord.xy+fract(uT))-.5)/255.,1.); }`;                 // stored at half strength, so highlights survive
+  // soft(): one look at a blurrier copy says whether an edge is near; only then are the six samples worth it
   const MAIN = HEAD + `uniform sampler2D uSky,uM0,uM1,uH0,uH1; uniform vec3 uSunC,uFog,uFar,uMidC,uNear,uHaze,uBlur; uniform vec3 uSun,uMoon; uniform float uHz,uWater,uStars,uRim,uMist,uX;
 uniform vec4 uP0,uP1,uZ0,uZ1; uniform vec2 uA,uPar; uniform vec4 uHr0,uHr1,uHs0,uHs1; uniform vec4 uLamp; uniform vec3 uMeteor; uniform vec2 uSway; uniform float uShaft,uBeam,uRough,uTide; uniform vec3 uBolt; uniform vec4 uOx0,uOy0,uOx1,uOy1; uniform vec3 uPart;
 vec3 sky(vec2 p){ return texture(uSky,vec2((p.x+uShift)*uRes.y/uRes.x+.5,.5-p.y)).rgb*2.; }
 float msk(sampler2D t,vec2 q,int k,float l){ vec2 u=vec2((q.x+uX)/(2.*uX),(q.y+.62)/1.2); if(u.y<-.12) return 0.; u.y=min(abs(u.y),.995); return textureLod(t,u,l)[k]; }
-float soft(sampler2D t,vec2 q,int k,float l){ if(l<.6) return msk(t,q,k,l); float r=exp2(l)*.0011; return (msk(t,q,k,l)*2.+msk(t,q+vec2(r,r*.6),k,l)+msk(t,q-vec2(r,r*.6),k,l)+msk(t,q+vec2(-r*.6,r),k,l)+msk(t,q+vec2(r*.6,-r),k,l))/6.; }
+float soft(sampler2D t,vec2 q,int k,float l){ if(l<.6) return msk(t,q,k,l); float g=msk(t,q,k,l+2.); if(g<.002||g>.998) return g; float r=exp2(l)*.0011; return (msk(t,q,k,l)*2.+msk(t,q+vec2(r,r*.6),k,l)+msk(t,q-vec2(r,r*.6),k,l)+msk(t,q+vec2(-r*.6,r),k,l)+msk(t,q+vec2(r*.6,-r),k,l))/6.; }
+float soft3(sampler2D t,vec2 q,int k,float l){ if(l<.6) return msk(t,q,k,l); float g=msk(t,q,k,l+2.); if(g<.002||g>.998) return g; float r=exp2(l)*.0011; return (msk(t,q,k,l+.4)*2.+msk(t,q+vec2(r,r*.6),k,l+.4)+msk(t,q-vec2(r,r*.6),k,l+.4))/4.; }
 vec2 lp(vec2 p,vec4 P,float s,float d,float ox,float oy){ return P.zw+(p-P.xy-vec2(ox,oy)-uPar*d)/s; }
 vec4 hero(sampler2D t,vec2 q,vec4 H,vec4 S,float l){ vec2 r=(q-H.xy); float cs=cos(S.y),sn=sin(S.y); r-=vec2(0.,S.w); r=mat2(cs,-sn,sn,cs)*r; r+=vec2(0.,S.w);
   float up=clamp(.42-r.y/H.z,0.,1.); r.x+=S.x*up*up*(sin(uT*.9+q.y*5.)*.6+sin(uT*1.7+q.x*11.+q.y*7.)*.4)*H.z; r+=S.z*up*(vec2(n1(q*70.+uT*1.3),n1(q*70.-uT*1.1+30.))-.5)*H.z;
@@ -95,12 +97,12 @@ void layers(inout vec3 c,vec2 p,sampler2D M,sampler2D Ht,vec4 P,vec4 Z,vec4 H,ve
   if(a<.004) return; vec2 L=normalize(uSun.xy*step(.1,uSun.z)+uMoon.xy*step(uSun.z,.1)-p+1e-4); float ls=max(uSun.z,uMoon.z*.5); vec3 lc=mix(vec3(.6,.72,1.),uSunC,step(.1,uSun.z)); vec3 B=uBlur+off*3.;
   for(int k=0;k<3;k++){ if(k==2){ vec2 q=lp(p,P,Z.w,.03,ox.w,oy.w); vec4 h=hero(Ht,q,H,S,off*3.); float f=off*.7; vec3 hc=mix(h.rgb,uFog*h.a,f); c=c*(1.-h.a*a)+hc*a; }
     float s=k==0?Z.x:k==1?Z.y:Z.z, d=k==0?.01:k==1?.02:.055; float part=ox.x>50.?uPart[k]:0.; float seam=part>0.?abs(p.x)-part+.07*(n1(vec2(p.y*14.,float(k)*9.+sign(p.x)*3.))-.5):1.; if(seam<0.) continue; vec2 q=lp(p-vec2(sign(p.x)*part,0.),P,s,d,ox.x>50.?0.:ox[k],oy[k]); if(k==2) q.x+=uSway.x*max(0.,.47-q.y)*sin(uT*1.1+q.x*6.);
-    float m=soft(M,q,k,B[k]); if(part>0.) m*=smoothstep(0.,min(.09,part*2.),seam); if(m<.004) continue; float r=clamp(m-soft(M,q+L*.0045*(1.+B[k]),k,B[k]),0.,1.);
+    float m=soft(M,q,k,B[k]); if(part>0.) m*=smoothstep(0.,min(.09,part*2.),seam); if(m<.004) continue; float r=clamp(m-soft3(M,q+L*.0045*(1.+B[k]),k,B[k]),0.,1.);
     vec3 b=k==0?uFar:k==1?uMidC:uNear; float low=smoothstep(-.12,.34,q.y), ms=uMist*low*(k==2?.0:.75+.5*fbm(vec2(q.x*2.5-uT*.02,q.y*7.+float(k)*5.)));
     float gl=exp(-length((p-uSun.xy)*vec2(.8,1.1))*3.)*uSun.z; b*=.95+.1*n1(q*vec2(60.,110.)); b=mix(b,uFog,clamp(uHaze[k]*.55+ms*(k==0?.8:.55)+off*.6,0.,.94)); b+=uSunC*gl*(k==2?.05:.2); b+=lc*r*uRim*ls*(k==2?.75:.5);
     c=mix(c,b,m*a); } }
 void main(){ vec2 p=vec2((gl_FragCoord.x-.5*uRes.x)/uRes.y-uShift, .5-gl_FragCoord.y/uRes.y); vec2 pp=p-uPar*.006; vec3 c=sky(pp); float px=1./uRes.y;
-  if(uStars>.02){ float amt=0.; vec3 sc=vec3(0.); for(int i=0;i<3;i++){ float g=30.+float(i)*38.; vec2 q=(pp+vec2(3.,2.))*g, id=floor(q), f=fract(q)-.5; float r=h1(id+float(i)*17.), r2=h1(id*1.7+3.); if(r>.62){ vec2 o2=(vec2(r2,h1(id+9.))-.5)*.7; float mag=pow(fract(r*37.),6.)+.1; float d=length(f-o2)/g; float tw=.72+.28*sin(uT*(1.+3.*r2)+r2*40.);
+  if(uStars>.02&&p.y<uHz){ float amt=0.; vec3 sc=vec3(0.); for(int i=0;i<3;i++){ float g=30.+float(i)*38.; vec2 q=(pp+vec2(3.,2.))*g, id=floor(q), f=fract(q)-.5; float r=h1(id+float(i)*17.), r2=h1(id*1.7+3.); if(r>.62){ vec2 o2=(vec2(r2,h1(id+9.))-.5)*.7; float mag=pow(fract(r*37.),6.)+.1; float d=length(f-o2)/g; float tw=.72+.28*sin(uT*(1.+3.*r2)+r2*40.);
       float w=max(px*.8,.0009+.0009*mag); float s=exp(-d*d/(w*w))*mag*tw+mag*mag*.0016/(d+.004)*step(.55,mag)*max(0.,1.-length(f)*2.); sc+=s*mix(vec3(1.,.8,.62),vec3(.68,.82,1.),fract(r*91.)); } }
     float lum=dot(sky(pp),vec3(.33)); c+=sc*uStars*1.5*smoothstep(.0,.3,uHz-p.y)*clamp(1.35-lum*3.2,0.,1.); }
   if(uMeteor.z>0.){ vec2 d=normalize(vec2(-.86,.42)), r=pp-uMeteor.xy; float al=dot(r,d), ac=abs(dot(r,vec2(-d.y,d.x))); c+=vec3(.8,.9,1.)*uMeteor.z*exp(-ac*ac/(px*px*2.2))*smoothstep(-.26,0.,al)*step(al,0.); }
@@ -155,6 +157,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   a*=k; o=vec4(c*a*.5,(uKind>.5&&uKind<1.5)||(uKind>2.5&&uKind<4.5)||uKind>7.5||(uKind>5.5&&uKind<6.5&&uSpec<2.5)?min(a,1.):0.); }`;
 
   // ---- engine ----
+  const MOST = 2.1e6;                               // the most pixels to draw, so a 4K screen isn't four times the work
   let cv, gl, W = 0, H = 0, w = .8, shift = 0, X = 1.2, Q = 1, base = 1, z = 1, goal = 1, v = 0, last = 0, clock = 20, raf = 0, ok = false, onMove = null, flight = null, calm = 1, calmTo = 1;
   const prog = {}, tex = { m: [], h: [] }, fb = {}, par = [0, 0], aim = [0, 0];
   // Motion. A choice made with the button wins. Otherwise follow the device: one set to reduce motion holds
@@ -162,7 +165,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   const device = matchMedia('(prefers-reduced-motion:reduce)'); let choice = ''; try { choice = localStorage.motion || ''; } catch (e) {}
   const still = { get matches() { return choice ? choice === 'off' : device.matches; } };
   const wake = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); };
-  let noise, pbuf, lbuf, vaoP, vaoL, vaoN, baked = 0, bakeKey = '';
+  let noise, pbuf, lbuf, vaoP, vaoL, vaoN, baked = 0, bakeKey = '', made = new Map(), masked = new Set();
   const compile = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.linkProgram(p);
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; } return { p, u }; };
   const set = (P, o) => { for (const k in o) { const u = P.u[k]; if (!u) continue; const x = o[k]; switch (u[1]) { case gl.FLOAT: gl.uniform1f(u[0], x); break; case gl.FLOAT_VEC2: gl.uniform2fv(u[0], x); break; case gl.FLOAT_VEC3: gl.uniform3fv(u[0], x); break; case gl.FLOAT_VEC4: gl.uniform4fv(u[0], x); break; default: gl.uniform1i(u[0], x); } } };
@@ -180,20 +183,35 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
     noise = gl.createTexture(); bind(7, noise); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     vaoN = gl.createVertexArray(); vaoP = gl.createVertexArray(); gl.bindVertexArray(vaoP); pbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pbuf); const f = new Float32Array(400 * 4); for (let i = 0; i < f.length; i++) f[i] = r(i * 1.37 + 900); gl.bufferData(gl.ARRAY_BUFFER, f, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
     vaoL = gl.createVertexArray(); gl.bindVertexArray(vaoL); lbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lbuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 32, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 16);
-    for (const k of Object.keys(fb)) delete fb[k]; tex.m = []; tex.h = []; bakeKey = ''; baked = 0;
+    for (const k of Object.keys(fb)) delete fb[k]; tex.m = []; tex.h = []; bakeKey = busy = ''; baked = 0; made.clear(); masked.clear();
   }
-  // paint the scenes, nearest to where we are first
+  // Paint the scenes, nearest to where we are first. A worker does it where the browser can, so the page stays
+  // free. Scenes near us are painted full size and the rest smaller, which keeps graphics memory down.
+  let painter = null, jobs = {}, job = 0, busy = '';
+  function hire() {
+    if (painter !== null) return; painter = false;
+    try { if (typeof OffscreenCanvas === 'undefined' || !OffscreenCanvas.prototype.transferToImageBitmap || !new OffscreenCanvas(1, 1).getContext('2d')) return; painter = new Worker(document.querySelector('script[src*="art.js"]').src); } catch (e) { painter = false; return; }
+    const quit = () => { painter && painter.terminate(); painter = false; const all = jobs; jobs = {}; for (const k in all) all[k](null); };
+    painter.onerror = quit; painter.onmessage = ({ data }) => { if (data.err) return quit(); const f = jobs[data.id]; delete jobs[data.id]; f && f(data.im); };
+  }
+  const pause = t => new Promise(r => setTimeout(r, t));
+  async function paint(kind, ...args) { hire(); const im = painter && await new Promise(r => { jobs[++job] = r; painter.postMessage({ id: job, kind, args }); }); return im || Art[kind](...args); }
   async function bake() {
-    const key = [w.toFixed(1), X.toFixed(1), Math.round(H / 200)].join(); if (key === bakeKey) return; bakeKey = key; const half = w, wide = X;
-    const res = min(1000, max(560, H * base)), N = min(1200, max(720, Math.round(H * base))), left = new Set(Array(LAST + 1).keys()), done = {}, rest = t => new Promise(r => setTimeout(r, t)), gone = () => bakeKey !== key || !ok;
-    while (left.size) { const deep = goal > CORE, i = [...left].sort((a, b) => (deep ? 0 : (a > CORE) - (b > CORE)) || abs(a - goal) - abs(b - goal))[0], old = i > CORE; left.delete(i); if (old && !deep) do await rest(60); while (flight && !gone()); if (gone()) return;
-      const p = Art.S[i].place; if (!done[p]) { done[p] = 1; tex.m[p] = picture(Art.masks(i, half, wide, min(old ? res * .75 : res, 2600 / (2 * wide))), tex.m[p], false); await rest(0); if (gone()) return; }
-      tex.h[i] = picture(Art.subject(i, old && w < .45 ? min(N, 800) : N), tex.h[i], true); baked = max(baked, LAST + 1 - left.size); if (still.matches && !moving()) frame(); await rest(0); }
-    if (still.matches) frame();
+    const key = [w.toFixed(1), X.toFixed(1), Math.round(H / 200), base > 1].join(); if (key !== bakeKey) { bakeKey = key; made.clear(); masked.clear(); } if (busy === key) return; busy = key;
+    const half = w, wide = X, res = min(1000, max(560, H * base)), N = min(1200, max(720, Math.round(H * base))), gone = () => bakeKey !== key || !ok;
+    const close = (i, d) => abs(i - goal) <= d || abs(i - z) <= d, sizeFor = i => !painter || close(i, 2) ? N : made.get(i) === N && close(i, 4) ? N : Math.round(N * .6);
+    for (;;) {
+      hire(); const deep = goal > CORE, todo = Array.from({ length: LAST + 1 }, (_, i) => i).filter(i => made.get(i) !== sizeFor(i)); if (!todo.length) break;
+      const rank = i => (made.has(i) ? 1000 : 0) + (!deep && i > CORE ? 100 : 0) + min(abs(i - goal), flight ? abs(i - z) : 99), i = todo.sort((a, b) => rank(a) - rank(b))[0], p = Art.S[i].place, old = i > CORE, size = sizeFor(i);
+      if (!painter && old && !deep) do await pause(60); while (flight && !gone()); if (gone()) return;
+      if (!masked.has(p)) { const im = await paint('masks', i, half, wide, min(old ? res * .75 : res, 2600 / (2 * wide))); if (gone()) return; tex.m[p] = picture(im, tex.m[p], false); im.close && im.close(); masked.add(p); await pause(0); }
+      const im = await paint('subject', i, size, half); if (gone()) return; tex.h[i] = picture(im, tex.h[i], true); im.close && im.close(); made.set(i, size); baked = max(baked, made.size); if (still.matches && !moving()) frame(); await pause(0); if (gone()) return;
+    }
+    busy = ''; if (still.matches && !moving()) frame();
   }
   function size() {
     const r = cv.getBoundingClientRect(); W = r.width; H = r.height; if (!W || !H) return; const side = innerWidth >= 900 ? document.querySelector('#sheet')?.offsetWidth || 0 : 0;
-    w = (W - side) / H / 2; shift = -side / 2 / H; X = clamp(w - 2 * shift + .12, .5, 1.75); base = min(devicePixelRatio || 1, W * H > 9e5 ? 1.25 : 1.75); if (ok) { resize(); bake(); draw(); }
+    w = (W - side) / H / 2; shift = -side / 2 / H; X = clamp(w - 2 * shift + .12, .5, 1.75); base = min(devicePixelRatio || 1, W * H > 9e5 ? 1.25 : 1.75, max(.7, Math.sqrt(MOST / (W * H)))); if (ok) { resize(); bake(); draw(); }
   }
   function resize() { cv.width = Math.round(W * base * Q); cv.height = Math.round(H * base * Q); }
 
@@ -247,7 +265,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   }
 
   // ---- movement: eases off gently, and keeps its pace when tapped again mid-way ----
-  const EASE = 1; let swap = 0, seen = 0, avg = 16, lazy = false;                  // lazy: too slow to keep moving, so hold still between changes
+  const EASE = 1; let near = -1, swap = 0, seen = 0, avg = 16, lazy = false;                  // lazy: too slow to keep moving, so hold still between changes
   function advance(dt) {
     if (flight) { flight.t = min(1, flight.t + dt / flight.s); const k = flight.t, e = (1 - cos(PI * Math.pow(k, .9))) / 2; z = mix(flight.a, goal, e); if (k >= 1) { const d = flight.done; flight = null; v = 0; z = goal; d && d(); } }
     else if (z !== goal) { const o = 2 / EASE, x = o * dt, e = 1 / (1 + x + .48 * x * x + .235 * x * x * x), far = abs(z - goal), top = (far > 3 ? 1.15 * far - 2.07 : .46 * max(1, far)) * EASE, d = clamp(z - goal, -top, top), t = z - d, h = (v + o * d) * dt; v = (v - o * h) * e; z = t + (d + h) * e; if (abs(z - goal) < .0006 && abs(v) < .003) { z = goal; v = 0; } }
@@ -255,23 +273,25 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   }
   const moving = () => flight || z !== goal;
   function loop(now) {
-    raf = requestAnimationFrame(loop); if (!ok) return; if (still.matches && !moving() && calm > .99) { cancelAnimationFrame(raf); return frame(); } const gap = now - last; if (!moving() && calm > .99 && lazy) { last = now; return; } if (!moving() && calm > .99 && gap < 30 && hypot(aim[0] - par[0], aim[1] - par[1]) < .02) return; last = now; const dt = min(flight ? .3 : .12, gap / 1000);
-    if (gap < 1000) { avg += (gap - avg) * .05; if (++seen > 45) { const slowNow = avg > (moving() ? 30 : 46); if (slowNow && Q > .5) { Q = max(.5, Q * .8); resize(); } else if (slowNow && avg > 90) lazy = true; seen = slowNow ? 0 : 20; avg = slowNow ? 24 : avg; } }  // eases resolution down on slower devices
-    advance(dt); draw(); if (onMove) onMove(z, moving());
+    raf = requestAnimationFrame(loop); if (!ok) return; const go = moving() || calm < .99; if (still.matches && !go) { cancelAnimationFrame(raf); return frame(); }
+    // 60 frames a second while the scene changes, 30 at rest or while the tree is dragged, 15 in a window nobody is using
+    const gap = now - last; if (!go && lazy) { last = now; return; } if (gap < (go ? 12 : document.hasFocus() ? 30 : 62)) return; last = now; const dt = min(flight ? .3 : .12, gap / 1000);
+    if (gap < 1000 && (go || document.hasFocus())) { avg += (min(gap, 250) - avg) * .08; const want = go ? 24 : 40; if (++seen > 24) { const slow = avg > want * 1.2; if (slow && Q > .5) { Q = max(.5, Q * clamp(Math.sqrt(want / avg), .6, .88)); try { sessionStorage.worldQ = Q; } catch (e) {} resize(); } else if (slow && avg > 90) lazy = true; seen = slow ? 0 : 12; if (slow) avg = want; } }  // eases resolution down on slower devices
+    advance(dt); if (painter && Math.round(z) !== near) { near = Math.round(z); bake(); } draw(); if (onMove) onMove(z, moving());
   }
   function frame() { draw(); if (onMove) onMove(z, false); }
   function to(g) {
-    const n = rest(g); if (n === goal) return; goal = n; if (flight) { flight.a = z; flight.t = 0; return; } if (!ok) { z = goal; if (onMove) onMove(z, false); return; }
+    const n = rest(g); if (n === goal) return; goal = n; if (ok && W) bake(); if (flight) { flight.a = z; flight.t = 0; return; } if (!ok) { z = goal; if (onMove) onMove(z, false); return; }
     if (choice === 'off') { clearTimeout(swap); cv.style.transition = 'opacity .7s'; cv.style.opacity = 0; swap = setTimeout(() => { z = goal; v = 0; frame(); cv.style.opacity = 1; }, 700); } else if (still.matches) wake();
   }
   // the opening: fall forward through every generation, from the old country to the acorn
-  const fly = (from, s, done) => { if (!ok) return done(); if (still.matches) wake(); z = from; calm = calmTo = 0; flight = { a: from, t: 0, s, done: () => { calmTo = 1; done(); } }; };
+  const fly = (from, s, done) => { if (!ok) return done(); if (still.matches) wake(); z = from; calm = calmTo = 0; flight = { a: from, t: 0, s, done: () => { calmTo = 1; done(); } }; bake(); };
   function start(el, g, opt = {}) {
     cv = el; z = goal = rest(g); onMove = opt.onMove; const ready = opt.ready || (() => { }); let f0 = false; const go = () => { if (!f0) { f0 = true; ready(ok); } };
     try { gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (gl) { setup(); ok = true; } } catch (e) { console.warn('Backdrop:', e); ok = false; }
     if (!ok) { document.documentElement.classList.add('noworld'); go(); return; }
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; }); cv.addEventListener('webglcontextrestored', () => { setup(); ok = true; size(); });
-    size(); new ResizeObserver(size).observe(cv);
+    try { Q = clamp(+sessionStorage.worldQ || 1, .5, 1); } catch (e) {} size(); new ResizeObserver(size).observe(cv);
     addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { drift.m = [-(e.clientX / innerWidth - .5) * 1.5, -(e.clientY / innerHeight - .5) * .8]; nudge(); } }, { passive: true });
     document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still.matches) { last = performance.now(); raf = requestAnimationFrame(loop); } });
     if (!still.matches) { last = performance.now(); if (!opt.hold) raf = requestAnimationFrame(loop); }
@@ -280,5 +300,5 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   const drift = { m: [0, 0], p: [0, 0] }, nudge = () => { if (still.matches) return; aim[0] = drift.m[0] + drift.p[0]; aim[1] = drift.m[1] + drift.p[1]; };
   const pan = (x, y) => { drift.p = [Math.tanh(x / 900) * 1.6, Math.tanh(y / 900) * .8]; nudge(); };      // the view shifts a little as you drag the tree
   return { start, to, quiet: () => still.matches, motion: on => { choice = on ? 'on' : 'off'; try { localStorage.motion = choice; } catch (e) {} if (on) wake(); }, fly, pan, skip: () => { if (flight) flight = { ...flight, a: z, t: 0, s: 1.4 }; }, z: () => z, name: () => Art.S[Math.round(z)].name, nameAt: g => Art.S[rest(g)].name, rest: g => rest(g),
-    at: (n, t) => { cancelAnimationFrame(raf); flight = null; v = 0; z = goal = n; if (t != null) clock = t; draw(); }, calm: c => { calm = calmTo = c; }, state: () => ({ Q, avg, baked, ok }) };
+    at: (n, t) => { cancelAnimationFrame(raf); flight = null; v = 0; z = goal = n; if (t != null) clock = t; draw(); }, calm: c => { calm = calmTo = c; }, state: () => ({ Q, avg, baked, ok, base, painter: !!painter, sizes: [...made] }) };
 })();

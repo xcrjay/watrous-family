@@ -16,13 +16,9 @@ const when = t => new Date(t).toLocaleDateString(undefined, {year:'numeric', mon
 
 // ---------- data ----------
 async function loadPeople() {
-  const all = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('people').select('*').range(from, from + 999);
-    if (error) throw error;
-    all.push(...data);
-    if (data.length < 1000) break;
-  }
+  // three pages at a time, so nobody waits for them one after another
+  const all = [], page = async n => { const { data, error } = await sb.from('people').select('*').order('id').range(n * 1000, n * 1000 + 999); if (error) throw error; return data; };
+  for (let n = 0; ; n += 3) { const got = await Promise.all([page(n), page(n + 1), page(n + 2)]); all.push(...got.flat()); if (got[2].length < 1000) break; }
   P = {}; all.forEach(p => P[p.id] = p); ids = Object.keys(P);
   HOME = (me?.person_id && P[me.person_id]) ? me.person_id : P[JASON] ? JASON : (ids.find(i => P[i].rel === 'Grandfather') || ids[0]);
 }
@@ -573,7 +569,9 @@ function pills() {
   const top = topOf(chart.getMainDatum().id); $('#av').textContent = anc; $('#pv').textContent = pro;
   $('#ad').disabled = $('#atop').disabled = anc >= top; $('#au').disabled = anc <= 1; $('#atop').title = `All the way up: ${top} generations`;
 }
-const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); caption(); Backdrop.to(anc); chart.updateTree({ tree_position: 'inherit' }); frameTree(); pills(); };
+// work out the new tree without drawing it, so frameTree draws it just once
+const measure = () => { chart.store.setOnUpdate(() => {}); chart.updateTree({}); chart.setOnUpdate(); };
+const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); caption(); Backdrop.to(anc); measure(); frameTree(); pills(); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro); $('#atop').onclick = () => depth(99, pro);
 // press and hold to keep climbing
 for (const [b, d] of [['#au', -1], ['#ad', 1]]) { let t; const el = $(b), stop = () => clearTimeout(t), again = () => { if (el.disabled) return; depth(anc + d, pro); t = setTimeout(again, 700); };
@@ -618,15 +616,15 @@ function yearAt(z) { // the year for a point on the journey, between the generat
   for (let g = 1; g < when0.length; g++) { if (!when0[g]) continue; const r = Backdrop.rest(g); if (r <= z) a = [r, when0[g]]; else { b = [r, when0[g]]; break; } }
   if (!a || !b) return (a || b || [])[1]; return Math.round(a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]));
 }
-let zoomEl = null, passing = false;
+let zoomEl = null, zoomBox = [], passing = false;
 function onMove(z, moving) {
   if (moving && Math.abs(z - Backdrop.rest(anc)) > 2.5) { const y = yearAt(z), b = $('#place b'); if (y && b) { b.textContent = `Around ${near10(y)}`; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
   document.body.classList.toggle('changing', !!moving && Math.abs(z - Backdrop.rest(anc)) > .16);   // the cards step back while the scene changes
   if (document.body.classList.contains('opening')) {
     const y = yearAt(z); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y; return;
   }
-  if (!zoomEl?.isConnected) zoomEl = [...document.querySelectorAll('#FamilyChart *')].find(e => e.__zoom);
-  if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomEl.clientWidth / 2, t.y - zoomEl.clientHeight / 2); }
+  if (!zoomEl?.isConnected || zoomBox[2] !== innerWidth || zoomBox[3] !== innerHeight) { zoomEl = [...document.querySelectorAll('#FamilyChart *')].find(e => e.__zoom); zoomBox = [zoomEl?.clientWidth, zoomEl?.clientHeight, innerWidth, innerHeight]; }   // measured once, since measuring every frame makes the page lay itself out again
+  if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomBox[0] / 2, t.y - zoomBox[1] / 2); }
 }
 const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { ready, onMove }));
 // The opening: fall forward from the oldest generation we know to the present, then the tree appears.
