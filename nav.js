@@ -1,11 +1,11 @@
-// Finding your way in a big tree: a map of all of it, a pointer back to the middle,
-// and a walk from one person to another that keeps the destination in sight.
+// Finding your way in a big tree: a map of all of it,
+// and a walk from one person to another.
 const Nav = (() => {
   const NEAR = .92;                          // a comfortable reading size
   const $ = s => document.querySelector(s), el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
   const phone = () => innerWidth < 900, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  let app, wrap, home, goal, map, art, pane, bar, walk = null, playing = 0, showing = 0;
-  let zoomed = null, nodes = [], byId = {}, box = null, W = 0, H = 0, T = { x: 0, y: 0, k: 1 }, frame = 0, fit = null, floor = 0, corner = null;
+  let app, wrap, map, art, pane, bar, walk = null, playing = 0, showing = 0;
+  let zoomed = null, nodes = [], byId = {}, box = null, W = 0, H = 0, T = { x: 0, y: 0, k: 1 }, frame = 0, fit = null;
 
   // ---------- the camera ----------
   const free = () => ({ x: W / 2, y: phone() ? (H - 92) * .5 : H * .54 });
@@ -27,28 +27,12 @@ const Nav = (() => {
     if (z) T = d3.zoomTransform(z);
     size(); drawMap(); drawRoute(); place();
   }
-  function size() { W = wrap.clientWidth; H = wrap.clientHeight; const o = wrap.getBoundingClientRect(), r = map.getBoundingClientRect(); corner = [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top];
-    const under = [$('.ctrl'), bar].find(e => e.offsetWidth); floor = under ? under.getBoundingClientRect().top - o.top : H;
-  }
+  function size() { W = wrap.clientWidth; H = wrap.clientHeight; }
   function moved() { frame = 0; place(); }
 
-  // ---------- beacons: which way to someone who is off the screen ----------
-  function beacon(e, id, label) {
-    const n = id && byId[id]; if (!n) { e.hidden = true; return; }
-    const x = n.x * T.k + T.x, y = n.y * T.k + T.y, low = phone() ? 92 : 0;
-    if (x > 20 && x < W - 20 && y > 20 && y < H - low - (walk ? 140 : 20)) { e.hidden = true; return; }
-    if (e.dataset.key !== label) { e.dataset.key = label; e.innerHTML = label; e.size = 0; } e.hidden = false; e.dataset.id = id;
-    const w = (e.size ||= e.offsetWidth) / 2 + 12, top = phone() ? 118 : 112, end = floor - 32, cx = W / 2, cy = (top + end) / 2, dx = x - cx, dy = y - cy;
-    const f = Math.min(dx ? (dx > 0 ? W - w - cx : cx - w) / Math.abs(dx) : 9, dy ? (dy > 0 ? end - cy : cy - top) / Math.abs(dy) : 9, 1);
-    let px = cx + dx * f, py = cy + dy * f; const m = corner; if (m && px + w > m[0] && py + 24 > m[1] && py - 24 < m[3]) py = m[1] > H / 2 ? m[1] - 32 : m[3] + 32;
-    e.style.transform = `translate(${px}px,${py}px) translate(-50%,-50%)`; e.firstElementChild.style.transform = `rotate(${Math.atan2(dy, dx) * 180 / Math.PI + 90}deg)`;
-  }
-  const point = (name, sub) => `<i>▲</i><span><b>${app.esc(name)}</b><small>${app.esc(sub)}</small></span>`;
+  // ---------- the white box on the map: what is on screen now ----------
   function place() {
     if (!zoomed || !box) return;
-    const m = app.main(), here = walk && walk.steps[walk.i];
-    if (walk) { const n = walk.legEnd(), left = walk.steps.length - 1 - walk.i; beacon(goal, n, point(app.person(walk.end).name, n === walk.end ? `${left} step${left === 1 ? '' : 's'} to go` : `through ${app.person(n).name}`)); } else goal.hidden = true;
-    beacon(home, walk ? here.leg || phone() ? null : walk.steps[0].id : m, point(app.you(walk ? walk.steps[0].id : m), walk ? 'where you started' : 'back to the middle'));
     if (fit) { const x0 = clamp((-T.x / T.k - box.x) * fit.x, 0, fit.w), y0 = clamp((-T.y / T.k - box.y) * fit.y, 0, fit.h), x1 = clamp(((W - T.x) / T.k - box.x) * fit.x, 0, fit.w), y1 = clamp(((H - (phone() ? 92 : 0) - T.y) / T.k - box.y) * fit.y, 0, fit.h);
       pane.style.transform = `translate(${x0}px,${y0}px)`; pane.style.width = Math.max(8, x1 - x0) + 'px'; pane.style.height = Math.max(8, y1 - y0) + 'px'; }
   }
@@ -120,14 +104,12 @@ const Nav = (() => {
 
   function init(a) {
     app = a; wrap = $('.treewrap');
-    home = el('button', 'beacon'); goal = el('button', 'beacon goal'); home.hidden = goal.hidden = true;
     map = el('div', 'map', '<canvas></canvas><div class="pane"></div><button class="fold"></button>'); map.setAttribute('role', 'group'); map.setAttribute('aria-label', 'Map of the whole tree'); art = map.querySelector('canvas'); pane = map.querySelector('.pane');
     bar = el('div', 'walk', `<div class="wt"></div><button class="stop" aria-label="End the walk">✕</button><div class="wr"><button class="prev" aria-label="Previous person">‹ Back</button><div class="rail"><div class="marks"></div><input type="range" min="0" value="0" step="1" aria-label="Where you are on the walk"></div><button class="next" aria-label="Next person">Next ›</button><button class="play">Play</button></div>`); bar.hidden = true;
-    wrap.append(home, goal, map, bar);
+    wrap.append(map, bar);
     let on = true; try { on = localStorage.map !== 'off'; } catch (e) {} mapOn(on);
     map.querySelector('.fold').onclick = () => { const o = map.classList.contains('off'); mapOn(o); try { localStorage.map = o ? 'on' : 'off'; } catch (e) {} size(); drawMap(); place(); };
     let drag = false; art.addEventListener('pointerdown', e => { if (!fit) return; drag = true; art.setPointerCapture(e.pointerId); steer(e); }); art.addEventListener('pointermove', e => drag && steer(e)); for (const n of ['pointerup', 'pointercancel']) art.addEventListener(n, () => drag = false);
-    home.onclick = () => walk ? step(0) : look(byId[home.dataset.id], readable()); goal.onclick = () => walk && step(walk.steps.length - 1);
     bar.querySelector('.prev').onclick = () => { stop(); step(walk.i - 1); }; bar.querySelector('.next').onclick = () => { stop(); step(walk.i + 1); }; bar.querySelector('.play').onclick = play; bar.querySelector('.stop').onclick = () => end();
     bar.querySelector('input').addEventListener('input', e => { stop(); step(+e.target.value); });
     $('#FamilyChart').addEventListener('pointerdown', () => playing && stop());
