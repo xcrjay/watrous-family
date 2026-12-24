@@ -582,7 +582,7 @@ function pills() {
 }
 // work out the new tree without drawing it, so frameTree draws it just once
 const measure = () => { chart.store.setOnUpdate(() => {}); chart.updateTree({}); chart.setOnUpdate(); };
-const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); scene = anc; caption(); Backdrop.to(anc); measure(); frameTree(); pills(); };
+const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); scene = anc; caption(); Backdrop.to(sight(anc)); measure(); frameTree(); pills(); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro); $('#atop').onclick = () => depth(99, pro);
 // press and hold to keep climbing
 for (const [b, d] of [['#au', -1], ['#ad', 1]]) { let t; const el = $(b), stop = () => clearTimeout(t), again = () => { if (el.disabled) return; depth(anc + d, pro); t = setTimeout(again, 700); };
@@ -617,6 +617,8 @@ function yearsUp(id) {
   }
   return out;
 }
+// Whoever is in the middle, the garden is always where the tree ends in Adam and Eve.
+const sight = g => era0[g] === '4004 BC' ? Math.max(g, 85) : g;
 const near10 = y => Math.round(y / 10) * 10;
 function caption() {
   when0 = yearsUp(chart?.getMainDatum()?.id || HOME);
@@ -632,8 +634,8 @@ function yearAt(z) { // the year for a point on the journey, between the generat
 }
 let zoomEl = null, zoomBox = [], passing = false;
 function onMove(z, moving) {
-  if (!place && moving && Math.abs(z - Backdrop.rest(scene)) > 2.5) { const y = yearAt(z), b = $('#place b'), g = Math.round(z) + 1, t = (!when0[g] && era0[g]) || (y && `Around ${near10(y)}`); if (t && b) { b.textContent = t; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
-  document.body.classList.toggle('changing', !place && !!moving && Math.abs(z - Backdrop.rest(scene)) > .16);   // the cards step back while the scene changes
+  if (!place && moving && Math.abs(z - Backdrop.rest(sight(scene))) > 2.5) { const y = yearAt(z), b = $('#place b'), g = Math.round(z) + 1, t = (!when0[g] && era0[g]) || (y && `Around ${near10(y)}`); if (t && b) { b.textContent = t; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
+  document.body.classList.toggle('changing', !place && !!moving && Math.abs(z - Backdrop.rest(sight(scene))) > .16);   // the cards step back while the scene changes
   if (document.body.classList.contains('opening')) {
     const y = yearAt(z); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y; return;
   }
@@ -644,7 +646,7 @@ Nav.init({
   esc, person: id => P[id], rel: relOf, year: p => (yearIn(p) || eraIn(p) ? yrs(p).split(' · ')[0] : ''), main: () => chart.getMainDatum().id, still: () => Backdrop.quiet(),
   you: id => id === me?.person_id ? 'You' : P[id].name, show: id => { if (sel !== id) show(id); history.replaceState(null, '', '#' + id); },
   hang: (id, up) => { chart.updateMainId(id); anc = Math.max(1, up); pro = Math.min(pro, 2); chart.setAncestryDepth(anc).setProgenyDepth(pro); when0 = yearsUp(id); clean(); upd({ tree_position: 'inherit', transition_time: 0 }); pills(); },
-  scene: (g, id) => { place = g === null ? null : id; scene = g === null ? anc : Math.max(1, g); Backdrop.to(scene); caption(); }
+  scene: (g, id) => { place = g === null ? null : id; scene = g === null ? anc : Math.max(1, g); caption(); Backdrop.to(sight(scene)); }
 });
 const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { ready, onMove }));
 // The opening: fall forward from the oldest generation we know to the present, then the tree appears.
