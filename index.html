@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Family Tree</title>
+<script>try{if(localStorage.background==='off')document.documentElement.classList.add('plain')}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://kaxqpfmlxapughvuldui.supabase.co" crossorigin>
@@ -46,14 +47,15 @@ header{position:relative;background:linear-gradient(#050a0ccc,#050a0c00);color:v
 .place.in b{animation:rise 1.5s .5s cubic-bezier(.2,.7,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(16px);filter:blur(8px)}}
 header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
-@media(max-width:899px){#backdrop{height:calc(100% - 78px)}.sheet{transition:opacity 1.3s,transform .35s cubic-bezier(.2,.8,.2,1)!important}.place{left:14px;top:4px}.place b{font-size:34px}.toast{bottom:calc(var(--peek) + 118px)!important}}
+@media(max-width:899px){#backdrop{height:calc(100% - 78px)}.sheet{transition:opacity 1.3s,transform .35s cubic-bezier(.2,.8,.2,1)!important}.place{left:14px;top:4px}.place b{font-size:34px}.toast{bottom:calc(var(--peek) + 172px)!important}}
 @media(max-width:1180px){.legend{display:none!important}}
 #FamilyChart{transition:opacity 1.6s .3s,transform 1.8s .3s cubic-bezier(.2,.8,.2,1)}
 .opening header,.opening .sheet,.opening .ctrl,.opening .legend,.opening .toast,.opening .place,.opening #FamilyChart{opacity:0!important;pointer-events:none;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 .opening #FamilyChart{transform:scale(.94)}
 .changing:not(.opening) #FamilyChart{opacity:.16;transition:opacity .45s}
-.pill #motion{width:auto;padding:0 14px;font-size:14px;font-weight:500}
-@media(max-width:899px){.pill #motion{height:38px;font-size:13px;padding:0 12px}}
+.pill #back{border-left:1px solid var(--line)}
+.pill #motion,.pill #back{white-space:nowrap;width:auto;padding:0 14px;font-size:14px;font-weight:500}
+@media(max-width:899px){.pill #motion,.pill #back{height:38px;font-size:13px;padding:0 12px}}
 #opening{position:fixed;inset:0;z-index:30;display:grid;place-content:center;text-align:center;color:#fff8e8;opacity:0;visibility:hidden;transition:opacity 1.1s,visibility 0s 1.1s;pointer-events:none;text-shadow:0 4px 60px #000b,0 2px 10px #0007}
 .opening #opening{opacity:1;visibility:visible;transition:opacity .8s}
 #opYear{font:400 clamp(110px,24vw,330px)/.9 var(--fell);letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums}
@@ -109,7 +111,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
 .pill button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .legend{position:absolute;right:12px;top:12px;z-index:5;display:flex;gap:12px;flex-wrap:wrap;background:var(--glass);border:1px solid #ffffff1f;padding:7px 12px;border-radius:10px;font-size:12px;color:var(--ink)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.toast{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);background:var(--glass);border:1px solid #ffffff2b;color:var(--ink);padding:10px 16px;border-radius:999px;font-size:14px;z-index:6;transition:opacity .6s;white-space:nowrap}
+.toast{position:absolute;left:50%;bottom:122px;transform:translateX(-50%);background:var(--glass);border:1px solid #ffffff2b;color:var(--ink);padding:10px 16px;border-radius:999px;font-size:14px;z-index:6;transition:opacity .6s;white-space:nowrap}
 @media(max-width:899px){.legend{display:none}.ctrl{bottom:calc(var(--peek) + 12px)}}
 </style>
 <style>
@@ -157,7 +159,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
    <div class="pill"><span><em class="lg">Generations </em>up</span><button id="au" aria-label="Fewer ancestor generations">−</button><b id="av">2</b><button id="ad" aria-label="More ancestor generations">+</button><button id="atop" class="word" aria-label="Go to the oldest generation">Top</button><button id="aall" class="word" title="Every generation, up and down" aria-label="Show every generation, up and down">All</button></div>
    <div class="pill"><span>down</span><button id="pu" aria-label="Fewer descendant generations">−</button><b id="pv">2</b><button id="pd" aria-label="More descendant generations">+</button></div>
    <div class="pill"><button id="fit" aria-label="Fit tree to screen" style="width:auto;padding:0 14px;font-size:15px;font-weight:600">Fit</button></div>
-   <div class="pill mo"><button id="motion" title="Turn the moving background on or off">Motion on</button></div>
+   <div class="pill mo"><button id="motion" title="Turn the moving background on or off">Motion on</button><button id="back" title="Switch between the painted background and plain white">Background on</button></div>
   </div>
  </div>
 
@@ -292,12 +294,42 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <div class="row"><button class="act" type="submit">Send to Jason</button><button class="act g" type="button" data-close>Cancel</button></div><div class="msg" id="rpMsg"></div></form></dialog>
 <dialog id="dPath"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0" id="pTitle">How you’re connected</h3><button class="act g" type="button" data-close style="margin:0">✕ Close</button></div><p id="pSub" style="margin:6px 0 0"></p><div id="pBody"></div></dialog>
 
+<style>
+/* Background off: a plain white page. Everything light on dark above turns dark on light here. */
+:root.plain{color-scheme:light;--bg:#fff;--ink:#1b2326;--mute:#566064;--line:#1b232626;--soft:#1b23260d;--glass:#fffffff2;--gold:#b67a12;--blue:#2f6fd0;--purple:#8a4fd0;--grey:#7d8a88;--link:#7a6a4c}
+.plain body{background:#fff}
+.plain #backdrop{display:none}
+.plain header{background:#fff}
+.plain .brand,.plain .place,.plain #opening{color:var(--ink);text-shadow:none}
+.plain .srch input,.plain .hbtn{background:#fff;border-color:#1b232640}
+.plain .srch input::placeholder{color:var(--mute)}
+.plain .sheet,.plain .map,.plain .walk,.plain dialog,.plain .pc2{background:#fff}
+.plain .sheet,.plain .map,.plain .pill,.plain .legend,.plain .toast,.plain dialog{border-color:#1b232626}
+.plain .pill,.plain .map{box-shadow:0 2px 8px #1b23261f}
+.plain .walk{box-shadow:0 4px 18px #1b232633}
+.plain .pill .word{border-left-color:var(--line)}
+.plain .pill button:disabled{opacity:.45}
+.plain .tc{background:#fff;border-color:#1b232633;box-shadow:0 2px 8px #1b232624}
+.plain .tc::after{opacity:.1}
+.plain .tc.hollow{background:#fbfaf7;border-color:#1b232680}
+.plain .f3 div.card:hover .tc{border-color:var(--gold);box-shadow:0 6px 16px #1b232633}
+.plain .f3 div.card-main .tc,.plain .tc.here{border-color:var(--gold);box-shadow:0 4px 18px #b67a1255}
+.plain .f3 div.card:not(.card-main) .tc.pick{border-color:var(--ink);outline-color:var(--ink);box-shadow:0 4px 16px #1b232640}
+.plain .tc.way{box-shadow:0 0 0 1px var(--gold),0 2px 8px #1b232624}
+.plain .walking .f3 div.card-main .tc:not(.here){box-shadow:0 2px 8px #1b232624}
+.plain .pane{border-color:var(--ink);background:#1b232612}
+.plain .act:not(.g),.plain .chip.l,.plain .repbar,.plain .tabs button.on,.plain .wr .next{background:#f2bd5c;border-color:#f2bd5c}
+.plain .rail input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--gold) var(--p,0%),#1b232633 var(--p,0%))}
+.plain .rail input::-moz-range-track{background:linear-gradient(90deg,var(--gold) var(--p,0%),#1b232633 var(--p,0%))}
+.plain .msg.err{color:#b3261e}
+@media(max-width:899px){.plain .sheet{box-shadow:0 -4px 18px #1b232633}}
+</style>
 <script src="lib/d3.min.js"></script>
 <script src="lib/family-chart.min.js?v=46"></script>
 <script src="lib/supabase.js"></script>
 <script src="art.js?v=43"></script>
-<script src="world.js?v=43"></script>
-<script src="nav.js?v=44"></script>
-<script src="app.js?v=47"></script>
+<script src="world.js?v=48"></script>
+<script src="nav.js?v=48"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>

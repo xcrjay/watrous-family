@@ -41,15 +41,16 @@ const Nav = (() => {
   function drawMap() {
     const w = art.clientWidth, h = art.clientHeight; if (!w || !box) { fit = null; return; }
     const d = Math.min(2, devicePixelRatio || 1), c = art.getContext('2d'); if (art.width !== w * d) { art.width = w * d; art.height = h * d; } c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+    const plain = document.documentElement.classList.contains('plain');
     fit = { x: w / box.w, y: h / box.h, w, h }; const X = n => (n.x - box.x) * fit.x, Y = n => (n.y - box.y) * fit.y;
-    c.lineWidth = .7; c.strokeStyle = '#ffe9c255'; c.beginPath();
+    c.lineWidth = .7; c.strokeStyle = plain ? '#5b4a2c66' : '#ffe9c255'; c.beginPath();
     for (const n of nodes) if (n.is_ancestry && n.parent) { const p = n.parent, my = (Y(n) + Y(p)) / 2; c.moveTo(X(p), Y(p)); c.lineTo(X(p), my); c.lineTo(X(n), my); c.lineTo(X(n), Y(n)); } c.stroke();
-    const cw = clamp(200 * fit.x, 2, 16), ch = clamp(76 * fit.y, 2, 9), hue = { blue: '#7fb4ff', purple: '#d3b0ff', yellow: '#f2bd5c' };
+    const cw = clamp(200 * fit.x, 2, 16), ch = clamp(76 * fit.y, 2, 9), hue = plain ? { blue: '#2f6fd0', purple: '#8a4fd0', yellow: '#b67a12' } : { blue: '#7fb4ff', purple: '#d3b0ff', yellow: '#f2bd5c' };
     const dot = n => { const p = app.person(n.data.id), g = p.color === 'purple' ? 1 : 0; c.fillStyle = hue[p.color] || '#8d9a98'; c.fillRect(X(n) - cw / 2 - g / 2, Y(n) - ch / 2 - g / 2, cw + g, ch + g); };
     nodes.forEach(n => app.person(n.data.id).color !== 'purple' && dot(n)); nodes.forEach(n => app.person(n.data.id).color === 'purple' && dot(n));
-    const pin = (n, r, fill) => { if (!n) return; c.beginPath(); c.arc(clamp(X(n), r + 1, w - r - 1), clamp(Y(n), r + 1, h - r - 1), r, 0, 7); c.fillStyle = fill; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#0b1114'; c.stroke(); };
-    if (walk) { c.lineWidth = 2.2; c.strokeStyle = '#f2bd5c'; c.beginPath(); walk.shown().forEach((n, i) => i ? c.lineTo(X(n), Y(n)) : c.moveTo(X(n), Y(n))); c.stroke(); pin(byId[walk.legEnd()], 5, '#fff'); pin(byId[walk.steps[walk.i].id], 4.5, '#f2bd5c'); }
-    else { pin(byId[app.main()], 4.5, '#f2bd5c'); if (app.picked() !== app.main()) pin(byId[app.picked()], 4.5, '#fff'); }
+    const pin = (n, r, fill) => { if (!n) return; c.beginPath(); c.arc(clamp(X(n), r + 1, w - r - 1), clamp(Y(n), r + 1, h - r - 1), r, 0, 7); c.fillStyle = fill; c.fill(); c.lineWidth = 1.5; c.strokeStyle = plain ? '#fff' : '#0b1114'; c.stroke(); };
+    if (walk) { c.lineWidth = 2.2; c.strokeStyle = (plain ? '#b67a12' : '#f2bd5c'); c.beginPath(); walk.shown().forEach((n, i) => i ? c.lineTo(X(n), Y(n)) : c.moveTo(X(n), Y(n))); c.stroke(); pin(byId[walk.legEnd()], 5, plain ? '#1b2326' : '#fff'); pin(byId[walk.steps[walk.i].id], 4.5, '#f2bd5c'); }
+    else { pin(byId[app.main()], 4.5, '#f2bd5c'); if (app.picked() !== app.main()) pin(byId[app.picked()], 4.5, plain ? '#1b2326' : '#fff'); }
   }
   function steer(e) { const r = art.getBoundingClientRect(), n = { x: box.x + (e.clientX - r.left) / fit.x, y: box.y + (e.clientY - r.top) / fit.y }; stop();
     if (e.type !== 'pointerdown') return look(n, T.k, 0);

@@ -217,7 +217,9 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   // still between taps, but a tap still plays the change of scene. "off" swaps that for a plain fade.
   const device = matchMedia('(prefers-reduced-motion:reduce)'); let choice = ''; try { choice = localStorage.motion || ''; } catch (e) {}
   const still = { get matches() { return choice ? choice === 'off' : device.matches; } };
-  const wake = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); };
+  // Background off: the page is plain white and nothing here is painted or animated until it is turned on again.
+  let off = false; try { off = localStorage.background === 'off'; } catch (e) {}
+  const wake = () => { if (off) return; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); };
   let noise, pbuf, lbuf, vaoP, vaoL, vaoN, baked = 0, bakeKey = '', made = new Map(), masked = new Map();
   const compile = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.linkProgram(p);
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; } return { p, u }; };
@@ -251,6 +253,7 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   const pause = t => new Promise(r => setTimeout(r, t));
   async function paint(kind, ...args) { hire(); const im = painter && await new Promise(r => { jobs[++job] = r; painter.postMessage({ id: job, kind, args }); }); return im || Art[kind](...args); }
   async function bake() {
+    if (off) return;
     const key = [w.toFixed(1), X.toFixed(1), Math.round(H / 200), base > 1].join(); if (key !== bakeKey) { bakeKey = key; made.clear(); masked.clear(); } if (busy === key) return; busy = key;
     const half = w, wide = X, res = min(1000, max(560, H * base)), N = min(1200, max(720, Math.round(H * base))), gone = () => bakeKey !== key || !ok;
     const mid = Math.round(N * .6), close = (i, d) => abs(i - goal) <= d || abs(i - z) <= d, sizeFor = i => !painter || close(i, 2) ? N : made.get(i) === N && close(i, 4) ? N : close(i, 12) || made.get(i) === mid && close(i, 18) ? mid : Math.round(N * .42);
@@ -261,13 +264,13 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
       const rank = i => (!made.has(i) || !masked.has(Art.S[i].place) ? 0 : made.get(i) < sizeFor(i) ? 12 : 1000) + (!deep && i > CORE ? 100 : 0) + min(abs(i - goal), flight ? abs(i - z) : 99), i = todo.sort((a, b) => rank(a) - rank(b))[0], p = Art.S[i].place, old = i > CORE, size = sizeFor(i);
       if (!painter && old && !deep) do await pause(60); while (flight && !gone()); if (gone()) return;
       const grain = maskFor(p); if (masked.get(p) !== grain) { const im = await paint('masks', i, half, wide, grain); if (gone()) return; tex.m[p] = picture(im, tex.m[p], false); im.close && im.close(); masked.set(p, grain); await pause(0); } if (made.get(i) === size) continue;
-      const im = await paint('subject', i, size, half); if (gone()) return; tex.h[i] = picture(im, tex.h[i], true); im.close && im.close(); made.set(i, size); baked = max(baked, made.size); if (still.matches && !moving()) frame(); await pause(0); if (gone()) return;
+      const im = await paint('subject', i, size, half); if (gone()) return; tex.h[i] = picture(im, tex.h[i], true); im.close && im.close(); made.set(i, size); baked = max(baked, made.size); if (still.matches && !moving()) frame(); await pause(0); if (gone()) return; if (off) { busy = ''; return; }
     }
-    busy = ''; if (still.matches && !moving()) frame();
+    busy = ''; if (!off && still.matches && !moving()) frame();
   }
   function size() {
     const r = cv.getBoundingClientRect(); W = r.width; H = r.height; if (!W || !H) return; const side = innerWidth >= 900 ? document.querySelector('#sheet')?.offsetWidth || 0 : 0;
-    w = (W - side) / H / 2; shift = -side / 2 / H; X = clamp(w - 2 * shift + .12, .5, 1.75); base = min(devicePixelRatio || 1, W * H > 9e5 ? 1.25 : 1.75, max(.7, Math.sqrt(MOST / (W * H)))); if (ok) { resize(); bake(); draw(); }
+    w = (W - side) / H / 2; shift = -side / 2 / H; X = clamp(w - 2 * shift + .12, .5, 1.75); base = min(devicePixelRatio || 1, W * H > 9e5 ? 1.25 : 1.75, max(.7, Math.sqrt(MOST / (W * H)))); if (ok && !off) { resize(); bake(); draw(); }
   }
   function resize() { cv.width = Math.round(W * base * Q); cv.height = Math.round(H * base * Q); }
 
@@ -339,11 +342,11 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
   }
   function frame() { draw(); if (onMove) onMove(z, false); }
   function to(g) {
-    const n = rest(g); if (n === goal) return; goal = n; if (ok && W) bake(); if (flight) { flight.a = z; flight.t = 0; return; } if (!ok) { z = goal; if (onMove) onMove(z, false); return; }
+    const n = rest(g); if (n === goal) return; goal = n; if (off) { z = goal; v = 0; if (onMove) onMove(z, false); return; } if (ok && W) bake(); if (flight) { flight.a = z; flight.t = 0; return; } if (!ok) { z = goal; if (onMove) onMove(z, false); return; }
     if (choice === 'off') { clearTimeout(swap); cv.style.transition = 'opacity .7s'; cv.style.opacity = 0; swap = setTimeout(() => { z = goal; v = 0; frame(); cv.style.opacity = 1; }, 700); } else if (still.matches) wake();
   }
   // the opening: fall forward through every generation, from the old country to the acorn
-  const fly = (from, s, done) => { if (!ok) return done(); if (still.matches) wake(); z = from; calm = calmTo = 0; flight = { a: from, t: 0, s, done: () => { calmTo = 1; done(); } }; bake(); };
+  const fly = (from, s, done) => { if (!ok || off) return done(); if (still.matches) wake(); z = from; calm = calmTo = 0; flight = { a: from, t: 0, s, done: () => { calmTo = 1; done(); } }; bake(); };
   function start(el, g, opt = {}) {
     cv = el; z = goal = rest(g); onMove = opt.onMove; const ready = opt.ready || (() => { }); let f0 = false; const go = () => { if (!f0) { f0 = true; ready(ok); } };
     try { gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (gl) { setup(); ok = true; } } catch (e) { console.warn('Backdrop:', e); ok = false; }
@@ -351,12 +354,18 @@ void main(){ vec2 q=gl_PointCoord*2.-1.; float r=length(q); vec3 c=uC; float a=0
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ok = false; }); cv.addEventListener('webglcontextrestored', () => { setup(); ok = true; size(); });
     try { Q = clamp(+sessionStorage.worldQ || 1, .5, 1); } catch (e) {} size(); new ResizeObserver(size).observe(cv);
     addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { drift.m = [-(e.clientX / innerWidth - .5) * 1.5, -(e.clientY / innerHeight - .5) * .8]; nudge(); } }, { passive: true });
-    document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still.matches) { last = performance.now(); raf = requestAnimationFrame(loop); } });
-    if (!still.matches) { last = performance.now(); if (!opt.hold) raf = requestAnimationFrame(loop); }
-    const wait = () => baked > CORE ? go() : setTimeout(wait, 40); wait();
+    document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden && !still.matches && !off) { last = performance.now(); raf = requestAnimationFrame(loop); } });
+    if (!still.matches && !off) { last = performance.now(); if (!opt.hold) raf = requestAnimationFrame(loop); }
+    const wait = () => off || baked > CORE ? go() : setTimeout(wait, 40); wait();
   }
-  const drift = { m: [0, 0], p: [0, 0] }, nudge = () => { if (still.matches) return; aim[0] = drift.m[0] + drift.p[0]; aim[1] = drift.m[1] + drift.p[1]; };
+  const drift = { m: [0, 0], p: [0, 0] }, nudge = () => { if (off || still.matches) return; aim[0] = drift.m[0] + drift.p[0]; aim[1] = drift.m[1] + drift.p[1]; };
   const pan = (x, y) => { drift.p = [Math.tanh(x / 900) * 1.6, Math.tanh(y / 900) * .8]; nudge(); };      // the view shifts a little as you drag the tree
-  return { start, to, quiet: () => still.matches, motion: on => { choice = on ? 'on' : 'off'; try { localStorage.motion = choice; } catch (e) {} if (on) wake(); }, fly, pan, skip: () => { if (flight) flight = { ...flight, a: z, t: 0, s: 1.4 }; }, z: () => z, name: () => Art.S[Math.round(z)].name, nameAt: g => Art.S[rest(g)].name, rest: g => rest(g),
+  // switched on again, the scene that belongs to this generation is simply there
+  function show(on) {
+    off = !on; try { localStorage.background = on ? 'on' : 'off'; } catch (e) {}
+    cancelAnimationFrame(raf); clearTimeout(swap); if (!cv) return; cv.style.opacity = 1; if (flight) { const d = flight.done; flight = null; d(); } z = goal; v = 0; calm = calmTo = 1;
+    if (off) { if (onMove) onMove(z, false); } else { size(); if (!still.matches) wake(); }
+  }
+  return { start, to, show, hidden: () => off, quiet: () => still.matches, motion: on => { choice = on ? 'on' : 'off'; try { localStorage.motion = choice; } catch (e) {} if (on) wake(); }, fly, pan, skip: () => { if (flight) flight = { ...flight, a: z, t: 0, s: 1.4 }; }, z: () => z, name: () => Art.S[Math.round(z)].name, nameAt: g => Art.S[rest(g)].name, rest: g => rest(g),
     at: (n, t) => { cancelAnimationFrame(raf); flight = null; v = 0; z = goal = n; if (t != null) clock = t; draw(); }, calm: c => { calm = calmTo = c; }, state: () => ({ Q, avg, baked, ok, base, painter: !!painter, sizes: [...made] }) };
 })();

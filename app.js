@@ -673,7 +673,7 @@ const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { re
 function opened() { document.body.classList.remove('opening', 'flying'); if (chart && sight(scene) !== scene) Backdrop.to(sight(scene)); }   // a link straight to Adam opens in the garden
 function fly(asked) {
   let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y && g <= 14) top = g; });
-  if (top < 3 || (Backdrop.quiet() && !asked)) return opened();
+  if (top < 3 || Backdrop.hidden() || (Backdrop.quiet() && !asked)) return opened();
   document.body.classList.add('opening', 'flying'); const z = Backdrop.rest(top); Backdrop.fly(z, 2.5 + z * .8, opened);
 }
 $('#opSkip').onclick = () => Backdrop.skip();
@@ -681,6 +681,10 @@ $('#brand').onclick = () => { if (!document.body.classList.contains('opening') &
 const motionBtn = () => { const on = !Backdrop.quiet(); $('#motion').textContent = on ? 'Motion on' : 'Motion off'; $('#motion').setAttribute('aria-pressed', on); document.documentElement.classList.toggle('less-motion', !on); };
 $('#motion').onclick = () => { Backdrop.motion(Backdrop.quiet()); motionBtn(); };
 motionBtn();
+// Background off is a plain white page with the same tree on it. The class is set in the page's head too, so a reload never flashes dark.
+const backBtn = () => { const on = !Backdrop.hidden(); $('#back').textContent = on ? 'Background on' : 'Background off'; $('#back').setAttribute('aria-pressed', on); document.documentElement.classList.toggle('plain', !on); $('#motion').disabled = !on; Nav.mark(); };
+$('#back').onclick = () => { Backdrop.show(Backdrop.hidden()); backBtn(); };
+backBtn();
 async function restart() {
   await refreshAuth();
   await loadPeople();
