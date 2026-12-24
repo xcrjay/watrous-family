@@ -594,8 +594,15 @@ function pills() {
 }
 // work out the new tree without drawing it, so frameTree draws it just once
 const measure = () => { chart.store.setOnUpdate(() => {}); chart.updateTree({}); chart.setOnUpdate(); };
-const depth = (a, p) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(6, p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); scene = anc; caption(); Backdrop.to(sight(anc)); measure(); frameTree(); pills(); };
+// how many generations we have below someone, stopping before there are more cards than a device can move smoothly
+function footOf(id, most = 1500) {
+  let row = vis(P[id].kids), g = 0, n = 0;
+  while (row.length && g < 99) { n += row.length + row.reduce((a, x) => a + vis(P[x].sp).length, 0); if (n > most) break; g++; row = row.flatMap(x => vis(P[x].kids)); }
+  return g;
+}
+const depth = (a, p, whole) => { anc = Math.max(1, Math.min(a, topOf(chart.getMainDatum().id))); pro = Math.max(0, Math.min(Math.max(6, pro), p)); chart.setAncestryDepth(anc).setProgenyDepth(pro); scene = anc; caption(); Backdrop.to(sight(anc)); measure(); whole ? upd({ tree_position: 'fit' }) : frameTree(); pills(); };
 $('#au').onclick = () => depth(anc - 1, pro); $('#ad').onclick = () => depth(anc + 1, pro); $('#atop').onclick = () => depth(99, pro);
+$('#aall').onclick = () => { pro = Math.max(pro, footOf(chart.getMainDatum().id)); depth(99, pro, true); };   // every generation up and down, all in view
 // press and hold to keep climbing
 for (const [b, d] of [['#au', -1], ['#ad', 1]]) { let t; const el = $(b), stop = () => clearTimeout(t), again = () => { if (el.disabled) return; depth(anc + d, pro); t = setTimeout(again, 700); };
   el.addEventListener('pointerdown', () => { stop(); t = setTimeout(again, 800); }); for (const e of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(e, stop); }
