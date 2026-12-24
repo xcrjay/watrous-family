@@ -11,6 +11,7 @@ let P = {}, ids = [], HOME = '', chart = null, anc = 2, pro = 2, sel = '', brows
 let me = null; // {email, name, role} when signed in as a family member
 let user = null; // supabase auth user
 const yrs = p => (p?.info || [])[0] || '';
+const unproven = p => ({ disputed: 'Disputed link', legendary: 'Legend, not a proven link', biblical: 'Biblical tradition, not a proven link' })[/\((\w+)\)$/.exec(p.rel || '')?.[1]] || 'Probable link';   // what the dashed border means on this card
 const first = p => p.name.replace(/^(Rev\.|Lt\. Col\.|Lt\.|Capt\.|Col\.|Dr\.|Sgt\.|Gen\.|Deacon|Ensign|Elder|Sir)\s+/, '').split(' ')[0];
 const when = t => new Date(t).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
 
@@ -165,7 +166,7 @@ async function show(id, open) {
   const sib = [...new Set(par.flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x]);
   const src = (p.links || []).map(l => { let h = ''; try { h = new URL(l.u).hostname.replace('www.', ''); } catch (e) {} return `<a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><small>${esc(h)} ↗</small></a>`; }).join('') || '<p style="color:var(--mute)">No sources linked yet.</p>';
   $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(relOf(id))}${id === VIEW ? '' : (!VIEW || VIEW === JASON) ? ' · to Jason' : ' · to you'}</div></div>
-   <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? '<span class="chip">Probable link</span>' : ''}</div>
+   <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? `<span class="chip">${unproven(p)}</span>` : ''}</div>
    ${connBox(id)}
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
@@ -602,14 +603,16 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h
 
 // ---------- start ----------
 // Birth years up the tree from whoever is in the middle, so the view can say when it is.
-let when0 = [], bigYear = '';
-const yearIn = p => { const m = /(?:^|\b[bcd]\. ?|\baft\. |\bbef\. )([5-9]\d\d)\b|\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)); return m ? +(m[1] || m[2]) : NaN; };
+let when0 = [], era0 = [], bigYear = '';
+const yearIn = p => { if (/^(The age of |After |\d+ BC\b)/.test(yrs(p))) return NaN; const m = /(?:^|\b[bcd]\. ?|\baft\. |\bbef\. )([5-9]\d\d)\b|\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)); return m ? +(m[1] || m[2]) : NaN; };
+// Where a card gives no year, it may open with a century, a year BC or an age instead ("The age of Woden · …").
+const eraIn = p => { const t = yrs(p).split(' · ')[0]; return /^\d+(st|nd|rd|th) century$/.test(t) ? 'The ' + t : /^(The age of |After |\d+ BC$)/.test(t) ? t : ''; };
 function yearsUp(id) {
-  const out = []; let row = [id], seen = new Set(row);
+  const out = []; let row = [id], seen = new Set(row); era0 = [];
   let oldest = 9999;
   for (let g = 0; row.length; g++) {
     const ys = row.map(x => yearIn(P[x])).filter(Boolean).sort((a, b) => a - b);
-    out[g] = ys.length ? oldest = Math.min(oldest, ys[ys.length >> 1]) : null;       // each row back is never later than the one before it
+    out[g] = ys.length ? oldest = Math.min(oldest, ys[ys.length >> 1]) : null; era0[g] = row.map(x => eraIn(P[x])).find(Boolean) || '';       // each row back is never later than the one before it
     row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); row.forEach(x => seen.add(x));
   }
   return out;
@@ -618,7 +621,7 @@ const near10 = y => Math.round(y / 10) * 10;
 function caption() {
   when0 = yearsUp(chart?.getMainDatum()?.id || HOME);
   // the time frame of the top row; where its dates are missing, all we know is that it was earlier
-  const y = place ? yearIn(P[place]) || when0[scene] : when0[scene], old = when0.slice(0, scene).filter(Boolean).pop(), el = $('#place'), text = y ? `Around ${near10(y)}` : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
+  const y = place ? yearIn(P[place]) || when0[scene] : when0[scene], old = when0.slice(0, scene).filter(Boolean).pop(), el = $('#place'), era = place ? eraIn(P[place]) || era0[scene] : era0[scene], text = y ? `Around ${near10(y)}` : era ? era : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
   if (el.innerHTML === html) return;
   el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in');
 }
@@ -629,7 +632,7 @@ function yearAt(z) { // the year for a point on the journey, between the generat
 }
 let zoomEl = null, zoomBox = [], passing = false;
 function onMove(z, moving) {
-  if (!place && moving && Math.abs(z - Backdrop.rest(scene)) > 2.5) { const y = yearAt(z), b = $('#place b'); if (y && b) { b.textContent = `Around ${near10(y)}`; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
+  if (!place && moving && Math.abs(z - Backdrop.rest(scene)) > 2.5) { const y = yearAt(z), b = $('#place b'), g = Math.round(z) + 1, t = (!when0[g] && era0[g]) || (y && `Around ${near10(y)}`); if (t && b) { b.textContent = t; passing = true; } } else if (passing) { passing = false; caption(); }   // on a long climb the years go by
   document.body.classList.toggle('changing', !place && !!moving && Math.abs(z - Backdrop.rest(scene)) > .16);   // the cards step back while the scene changes
   if (document.body.classList.contains('opening')) {
     const y = yearAt(z); if (y && y !== bigYear) $('#opYear').textContent = bigYear = y; return;
@@ -638,7 +641,7 @@ function onMove(z, moving) {
   if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomBox[0] / 2, t.y - zoomBox[1] / 2); }
 }
 Nav.init({
-  esc, person: id => P[id], rel: relOf, year: p => (yearIn(p) ? yrs(p).split(' · ')[0] : ''), main: () => chart.getMainDatum().id, still: () => Backdrop.quiet(),
+  esc, person: id => P[id], rel: relOf, year: p => (yearIn(p) || eraIn(p) ? yrs(p).split(' · ')[0] : ''), main: () => chart.getMainDatum().id, still: () => Backdrop.quiet(),
   you: id => id === me?.person_id ? 'You' : P[id].name, show: id => { if (sel !== id) show(id); history.replaceState(null, '', '#' + id); },
   hang: (id, up) => { chart.updateMainId(id); anc = Math.max(1, up); pro = Math.min(pro, 2); chart.setAncestryDepth(anc).setProgenyDepth(pro); when0 = yearsUp(id); clean(); upd({ tree_position: 'inherit', transition_time: 0 }); pills(); },
   scene: (g, id) => { place = g === null ? null : id; scene = g === null ? anc : Math.max(1, g); Backdrop.to(scene); caption(); }
