@@ -12,6 +12,8 @@ let me = null; // {email, name, role} when signed in as a family member
 let user = null; // supabase auth user
 const yrs = p => (p?.info || [])[0] || '';
 const unproven = p => ({ disputed: 'Disputed link', legendary: 'Legend, not a proven link', biblical: 'Biblical tradition, not a proven link' })[/\((\w+)\)$/.exec(p.rel || '')?.[1]] || 'Probable link';   // what the dashed border means on this card
+const maker = p => /^Creator\b/.test(p?.rel || '');   // God, above Adam and Eve: the same to everyone, with no second parent beside Him
+const viaSpouse = id => vis(P[id].par).some(x => maker(P[x])) && vis(P[id].sp).some(s => s < id && vis(P[s].par).some(x => maker(P[x])));   // Eve: the tree reaches God once, through Adam, and markEx draws her line
 const first = p => p.name.replace(/^(Rev\.|Lt\. Col\.|Lt\.|Capt\.|Col\.|Dr\.|Sgt\.|Gen\.|Deacon|Ensign|Elder|Sir)\s+/, '').split(' ')[0];
 const when = t => new Date(t).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
 
@@ -80,7 +82,7 @@ function blood(id) {
   return `${ord(c)} cousin${removed(Math.abs(d1 - d2))}`;
 }
 function relOf(id) {
-  if (!VIEW || VIEW === JASON) return P[id]?.rel || '';
+  if (!VIEW || VIEW === JASON || maker(P[id])) return P[id]?.rel || '';
   if (id in relCache) return relCache[id];
   let r = blood(id);
   if (!r) {
@@ -121,7 +123,7 @@ function crossLinks() {
   const byId = {};
   nodes.forEach(n => { if (n.is_ancestry || n.data.main) (byId[n.data.id] ||= []).push(n); });
   nodes.forEach(n => {
-    if (!(n.is_ancestry || n.data.main) || !(n._toggle < 0)) return;
+    if (!(n.is_ancestry || n.data.main) || !(n._toggle < 0 || viaSpouse(n.data.id))) return;
     const pars = vis(P[n.data.id].par).map(p => (byId[p] || []).find(x => x !== n)).filter(Boolean);
     if (!pars.length) return;
     const px = pars.reduce((a, p) => a + p.x, 0) / pars.length, py = pars[0].y, my = (n.y + py) / 2;
@@ -138,7 +140,7 @@ function upd(o) { o = { initial: false, ...o }; if (performance.now() - drawn < 
 function buildTree(main) {
   const g = gender(); G = g;
   VIEW = (me?.person_id && P[me.person_id]) ? me.person_id : (P[JASON] ? JASON : null); upCache = null; relCache = {};
-  const data = ids.map(id => ({ id, data: { gender: g[id] }, rels: { parents: vis(P[id].par), spouses: vis(P[id].sp), children: vis(P[id].kids) } }));
+  const data = ids.map(id => ({ id, data: { gender: g[id], alone: maker(P[id]) }, rels: { parents: viaSpouse(id) ? [] : vis(P[id].par), spouses: vis(P[id].sp), children: vis(P[id].kids).filter(k => !maker(P[id]) || !viaSpouse(k)) } }));
   $('#FamilyChart').innerHTML = '';
   chart = f3.createChart('#FamilyChart', data).setTransitionTime(800).setCardXSpacing(240).setCardYSpacing(140)
     .setOrientationVertical().setAncestryDepth(anc).setProgenyDepth(pro).setShowSiblingsOfMain(true).setDuplicateBranchToggle(true);
@@ -152,7 +154,7 @@ function go(id, fromTree) {
   if (!P[id]) return;
   const walked = Nav.on();
   if (walked) { Nav.end(); place = null; scene = anc = usual; chart.setAncestryDepth(anc); Backdrop.to(anc); }
-  if (walked || id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); pills(); }
+  if (walked || id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); Backdrop.to(sight(scene)); pills(); }
   show(id, !fromTree);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   hideToast();
@@ -164,9 +166,9 @@ let story = null, revs = [], media = [];
 async function show(id, open) {
   sel = id; browse = null; const p = P[id];
   const par = vis(p.par), sp = vis(p.sp), kids = vis(p.kids);
-  const sib = [...new Set(par.flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x]);
+  const sib = [...new Set(par.flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x] && !par.some(y => maker(P[y])));
   const src = (p.links || []).map(l => { let h = ''; try { h = new URL(l.u).hostname.replace('www.', ''); } catch (e) {} return `<a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><small>${esc(h)} ↗</small></a>`; }).join('') || '<p style="color:var(--mute)">No sources linked yet.</p>';
-  $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(relOf(id))}${id === VIEW ? '' : (!VIEW || VIEW === JASON) ? ' · to Jason' : ' · to you'}</div></div>
+  $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(relOf(id))}${id === VIEW || maker(p) ? '' : (!VIEW || VIEW === JASON) ? ' · to Jason' : ' · to you'}</div></div>
    <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? `<span class="chip">${unproven(p)}</span>` : ''}</div>
    ${connBox(id)}
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
@@ -605,9 +607,9 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (P[h
 // ---------- start ----------
 // Birth years up the tree from whoever is in the middle, so the view can say when it is.
 let when0 = [], era0 = [], bigYear = '';
-const yearIn = p => { if (/^(The age of |After |\d+ BC\b)/.test(yrs(p))) return NaN; const m = /(?:^|\b[bcd]\. ?|\baft\. |\bbef\. )([5-9]\d\d)\b|\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)); return m ? +(m[1] || m[2]) : NaN; };
+const yearIn = p => { if (/^(The age of |After |In the beginning|\d+ BC\b)/.test(yrs(p))) return NaN; const m = /(?:^|\b[bcd]\. ?|\baft\. |\bbef\. )([5-9]\d\d)\b|\b([89]\d\d|1\d{3}|20\d\d)\b/.exec(yrs(p)); return m ? +(m[1] || m[2]) : NaN; };
 // Where a card gives no year, it may open with a century, a year BC or an age instead ("The age of Woden · …").
-const eraIn = p => { const t = yrs(p).split(' · ')[0]; return /^\d+(st|nd|rd|th) century$/.test(t) ? 'The ' + t : /^(The age of |After |\d+ BC$)/.test(t) ? t : ''; };
+const eraIn = p => { const t = yrs(p).split(' · ')[0]; return /^\d+(st|nd|rd|th) century$/.test(t) ? 'The ' + t : /^(The age of |After |In the beginning|\d+ BC$)/.test(t) ? t : ''; };
 function yearsUp(id) {
   const out = []; let row = [id], seen = new Set(row); era0 = [];
   let oldest = 9999;
@@ -618,13 +620,14 @@ function yearsUp(id) {
   }
   return out;
 }
-// Whoever is in the middle, the garden is always where the tree ends in Adam and Eve.
-const sight = g => era0[g] === '4004 BC' ? Math.max(g, 85) : g;
+// Whoever is in the middle, Adam and Eve are always in the garden, and the first light is always at the very top.
+const eraAt = g => era0[Math.min(g, era0.length - 1)];   // past the end of the tree, it stays the time of the oldest person
+const sight = g => eraAt(g) === 'In the beginning' ? 89 : eraAt(g) === '4004 BC' ? Math.min(88, Math.max(g, 85)) : g;
 const near10 = y => Math.round(y / 10) * 10;
 function caption() {
   when0 = yearsUp(chart?.getMainDatum()?.id || HOME);
   // the time frame of the top row; where its dates are missing, all we know is that it was earlier
-  const y = place ? yearIn(P[place]) || when0[scene] : when0[scene], old = when0.slice(0, scene).filter(Boolean).pop(), el = $('#place'), era = place ? eraIn(P[place]) || era0[scene] : era0[scene], text = y ? `Around ${near10(y)}` : era ? era : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
+  const y = place ? yearIn(P[place]) || when0[scene] : when0[scene], old = when0.slice(0, scene).filter(Boolean).pop(), el = $('#place'), era = place ? eraIn(P[place]) || eraAt(scene) : eraAt(scene), text = y ? `Around ${near10(y)}` : era ? era : old ? `Before ${near10(old)}` : '', html = text && `<b>${text}</b>`;
   if (el.innerHTML === html) return;
   el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in');
 }
