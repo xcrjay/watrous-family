@@ -662,7 +662,7 @@ Nav.init({
 });
 const worldReady = new Promise(ready => Backdrop.start($('#backdrop'), anc, { ready, onMove }));
 // The opening: fall forward from the oldest generation we know to the present, then the tree appears.
-function opened() { document.body.classList.remove('opening', 'flying'); }
+function opened() { document.body.classList.remove('opening', 'flying'); if (chart && sight(scene) !== scene) Backdrop.to(sight(scene)); }   // a link straight to Adam opens in the garden
 function fly(asked) {
   let top = 0; when0 = yearsUp(HOME); when0.forEach((y, g) => { if (y && g <= 14) top = g; });
   if (top < 3 || (Backdrop.quiet() && !asked)) return opened();
