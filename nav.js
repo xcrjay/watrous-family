@@ -49,7 +49,7 @@ const Nav = (() => {
     nodes.forEach(n => app.person(n.data.id).color !== 'purple' && dot(n)); nodes.forEach(n => app.person(n.data.id).color === 'purple' && dot(n));
     const pin = (n, r, fill) => { if (!n) return; c.beginPath(); c.arc(clamp(X(n), r + 1, w - r - 1), clamp(Y(n), r + 1, h - r - 1), r, 0, 7); c.fillStyle = fill; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#0b1114'; c.stroke(); };
     if (walk) { c.lineWidth = 2.2; c.strokeStyle = '#f2bd5c'; c.beginPath(); walk.shown().forEach((n, i) => i ? c.lineTo(X(n), Y(n)) : c.moveTo(X(n), Y(n))); c.stroke(); pin(byId[walk.legEnd()], 5, '#fff'); pin(byId[walk.steps[walk.i].id], 4.5, '#f2bd5c'); }
-    else pin(byId[app.main()], 4.5, '#f2bd5c');
+    else { pin(byId[app.main()], 4.5, '#f2bd5c'); if (app.picked() !== app.main()) pin(byId[app.picked()], 4.5, '#fff'); }
   }
   function steer(e) { const r = art.getBoundingClientRect(), n = { x: box.x + (e.clientX - r.left) / fit.x, y: box.y + (e.clientY - r.top) / fit.y }; stop();
     if (e.type !== 'pointerdown') return look(n, T.k, 0);
@@ -61,7 +61,7 @@ const Nav = (() => {
   function drawRoute() {
     const lv = d3.select('#FamilyChart .links_view'); lv.selectAll('path.way').remove();
     const on = new Set(walk ? walk.shown().map(n => n.data.id) : []), now = walk && walk.steps[walk.i].id;
-    document.querySelectorAll('#FamilyChart .card_cont').forEach(e => { const id = e.__data__?.data?.id, t = e.querySelector('.tc'); if (t) { t.classList.toggle('way', on.has(id)); t.classList.toggle('here', id === now); } });
+    document.querySelectorAll('#FamilyChart .card_cont').forEach(e => { const id = e.__data__?.data?.id, t = e.querySelector('.tc'); if (t) { t.classList.toggle('way', on.has(id)); t.classList.toggle('here', id === now); t.classList.toggle('pick', !walk && id === app.picked()); } });
     if (!walk) return; const L = walk.shown(); let d = '';
     for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], my = (a.y + b.y) / 2; d += `M${a.x},${a.y}V${my}H${b.x}V${b.y}`; }
     for (const c of ['way glow', 'way']) lv.append('path').attr('class', c).attr('d', d);
@@ -118,5 +118,6 @@ const Nav = (() => {
   }
   // go and look at someone already on show, without redrawing the tree around them
   function visit(id) { if (walk && walk.at[id] !== undefined) { stop(); return step(walk.at[id]); } look(byId[id], readable()); app.show(id); }
-  return { init, tree, start, focus: id => look(byId[id], .78, 0), end: () => end(true), visit, on: () => !!walk, missing: () => walk ? walk.legs[walk.leg].filter(id => !byId[id]) : [] };
+  const mark = () => { if (zoomed) { drawRoute(); drawMap(); } };                      // whose details are open
+  return { init, tree, start, mark, sees: id => !!byId[id], focus: id => look(byId[id], .78, 0), end: () => end(true), visit, on: () => !!walk, missing: () => walk ? walk.legs[walk.leg].filter(id => !byId[id]) : [] };
 })();

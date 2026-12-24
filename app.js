@@ -145,17 +145,23 @@ function buildTree(main) {
   chart = f3.createChart('#FamilyChart', data).setTransitionTime(800).setCardXSpacing(240).setCardYSpacing(140)
     .setOrientationVertical().setAncestryDepth(anc).setProgenyDepth(pro).setShowSiblingsOfMain(true).setDuplicateBranchToggle(true);
   chart.setCardHtml().setCardInnerHtmlCreator(card).setMiniTree(false).setOnHoverPathToMain()
-    .setOnCardClick((e, d) => Nav.on() ? Nav.visit(d.data.id) : go(d.data.id, true));
+    .setOnCardClick((e, d) => Nav.on() ? Nav.visit(d.data.id) : pick(d.data.id));
   chart.updateMainId(main);
   upd({ initial: true });
   if (innerWidth < 900) Nav.focus(main);   // a phone starts close enough to read; the map shows the rest
 }
-function go(id, fromTree) {
+// A tap on a card is only a look: it opens the details and leaves the tree as it is. A second tap brings the panel up on a phone.
+function pick(id) {
+  if (!P[id]) return;
+  if (id === sel && !browse) return $('#sheet').classList.add('open');
+  show(id, false); history.replaceState(null, '', '#' + id); hideToast();
+}
+function go(id) {
   if (!P[id]) return;
   const walked = Nav.on();
   if (walked) { Nav.end(); place = null; scene = anc = usual; chart.setAncestryDepth(anc); Backdrop.to(anc); }
   if (walked || id !== chart.getMainDatum().id) { chart.updateMainId(id); upd({ tree_position: 'main_to_middle' }); caption(); Backdrop.to(sight(scene)); pills(); }
-  show(id, !fromTree);
+  show(id, true);
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
   hideToast();
 }
@@ -164,12 +170,13 @@ function go(id, fromTree) {
 const rl = (label, a) => a.length ? `<div class="k">${label}</div>${a.map(x => `<button data-go="${esc(x)}"><b>${esc(P[x].name)}</b><small>${esc(yrs(P[x]))}</small></button>`).join('')}` : '';
 let story = null, revs = [], media = [];
 async function show(id, open) {
-  sel = id; browse = null; const p = P[id];
+  sel = id; browse = null; const p = P[id]; Nav.mark();
   const par = vis(p.par), sp = vis(p.sp), kids = vis(p.kids);
   const sib = [...new Set(par.flatMap(x => P[x].kids || []))].filter(x => x !== id && P[x] && !par.some(y => maker(P[y])));
   const src = (p.links || []).map(l => { let h = ''; try { h = new URL(l.u).hostname.replace('www.', ''); } catch (e) {} return `<a href="${esc(l.u)}" target="_blank" rel="noopener"><b>${esc(l.t)}</b><small>${esc(h)} ↗</small></a>`; }).join('') || '<p style="color:var(--mute)">No sources linked yet.</p>';
   $('#sh').innerHTML = `<div class="top"><h2>${esc(p.name)}</h2><div class="relt">${esc(relOf(id))}${id === VIEW || maker(p) ? '' : (!VIEW || VIEW === JASON) ? ' · to Jason' : ' · to you'}</div></div>
    <div class="chips">${(p.info || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}${(p.mil || []).map(x => `<span class="chip m">★ ${esc(x)}</span>`).join('')}${p.living ? '<span class="chip l">Living · family only</span>' : ''}${p.hollow ? `<span class="chip">${unproven(p)}</span>` : ''}</div>
+   ${chart && id !== chart.getMainDatum().id ? `<button class="act g" data-center="${esc(id)}">Center the tree here</button>` : ''}
    ${connBox(id)}
    <div class="sec" id="storySec"><h3>Life story</h3><div class="story">Loading…</div></div>
    <div class="sec" id="photoSec"><h3>Photos & documents</h3><div class="ph"></div></div>
@@ -310,7 +317,8 @@ function alertBox(text) { $('#lbBody').innerHTML = `<p style="color:var(--ink);f
 $('#sh').addEventListener('click', async e => {
   const pp = e.target.closest('[data-path]'); if (pp) { showPath(pp.dataset.path); return; }
   const wk = e.target.closest('[data-walk]'); if (wk) { const c = connection(wk.dataset.walk); hideToast(); if (innerWidth < 900) $('#sheet').classList.remove('open'); if (c && !Nav.on()) usual = Math.min(anc, 14); if (c) Nav.start({ up: [...c.left].reverse().concat(c.ca), down: c.right }); return; }
-  const g = e.target.closest('[data-go]'); if (g) { go(g.dataset.go); if (innerWidth < 900) $('#sheet').classList.remove('open'); return; }
+  const ct = e.target.closest('[data-center]'); if (ct) { go(ct.dataset.center); if (innerWidth < 900) $('#sheet').classList.remove('open'); return; }
+  const g = e.target.closest('[data-go]'); if (g) { const id = g.dataset.go; if (!browse && Nav.sees(id)) Nav.visit(id); else go(id); if (innerWidth < 900) $('#sheet').classList.remove('open'); return; }
   const t = e.target.closest('[data-tab]'); if (t) { lists(t.dataset.tab); return; }
   if (e.target.closest('#editStory')) { $('#stTitle').textContent = P[sel].name + '’s story'; $('#stBody').value = revs[0]?.body || ''; $('#stMsg').textContent = ''; $('#dStory').showModal(); return; }
   if (e.target.closest('#addPhoto')) { $('#fPhoto').reset(); $('#phMsg').textContent = ''; $('#dPhoto').showModal(); return; }
@@ -647,7 +655,7 @@ function onMove(z, moving) {
   if (zoomEl) { const t = zoomEl.__zoom; Backdrop.pan(t.x - zoomBox[0] / 2, t.y - zoomBox[1] / 2); }
 }
 Nav.init({
-  esc, person: id => P[id], rel: relOf, year: p => (yearIn(p) || eraIn(p) ? yrs(p).split(' · ')[0] : ''), main: () => chart.getMainDatum().id, still: () => Backdrop.quiet(),
+  esc, person: id => P[id], rel: relOf, year: p => (yearIn(p) || eraIn(p) ? yrs(p).split(' · ')[0] : ''), main: () => chart.getMainDatum().id, picked: () => sel, still: () => Backdrop.quiet(),
   you: id => id === me?.person_id ? 'You' : P[id].name, show: id => { if (sel !== id) show(id); history.replaceState(null, '', '#' + id); },
   hang: (id, up) => { chart.updateMainId(id); anc = Math.max(1, up); pro = Math.min(pro, 2); chart.setAncestryDepth(anc).setProgenyDepth(pro); when0 = yearsUp(id); clean(); upd({ tree_position: 'inherit', transition_time: 0 }); pills(); },
   scene: (g, id) => { place = g === null ? null : id; scene = g === null ? anc : Math.max(1, g); caption(); Backdrop.to(sight(scene)); }

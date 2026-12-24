@@ -138,7 +138,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
 .marks{position:absolute;left:11px;right:11px;top:9px;height:6px;pointer-events:none}.marks i{position:absolute;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--purple)}
 .walking .ctrl,.walking .legend{display:none}
 #FamilyChart path.way{fill:none;stroke:var(--gold);stroke-width:4px;vector-effect:non-scaling-stroke;pointer-events:none}#FamilyChart path.way.glow{stroke-width:13px;opacity:.28}
-.tc.way{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 10px 26px #0009}.tc.here{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 44px #f2bd5c80,0 12px 30px #0009}
+.tc.way{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 10px 26px #0009}.f3 div.card:not(.card-main) .tc.pick{border-color:#fff;outline:2px solid #fff;outline-offset:3px;box-shadow:0 0 34px #ffffff50,0 12px 30px #0009}.tc.here{outline:3px solid var(--gold);outline-offset:3px;box-shadow:0 0 44px #f2bd5c80,0 12px 30px #0009}
 .walking .f3 div.card-main .tc:not(.here){outline:0;box-shadow:0 10px 26px #0009}
 .map,.walk{transition:opacity 1.3s}.opening .map,.opening .walk{opacity:0!important;visibility:hidden;pointer-events:none}
 @media(max-width:899px){
@@ -152,7 +152,7 @@ header,.sheet,.ctrl,.legend,.toast,.place,#FamilyChart{transition:opacity 1.3s}
   <div class="place" id="place" aria-live="polite"></div>
   <div id="FamilyChart" class="f3"></div>
   <div class="legend"><span><i style="background:var(--blue)"></i>Direct ancestor</span><span><i style="background:var(--purple)"></i>Notable</span><span><i style="background:var(--grey)"></i>Relative</span><span><i style="border:2px dashed var(--grey)"></i>Not proven</span></div>
-  <div class="toast" id="toast">Tap anyone to bring their family into view</div>
+  <div class="toast" id="toast">Tap anyone to read about them</div>
   <div class="ctrl">
    <div class="pill"><span><em class="lg">Generations </em>up</span><button id="au" aria-label="Fewer ancestor generations">−</button><b id="av">2</b><button id="ad" aria-label="More ancestor generations">+</button><button id="atop" class="word" aria-label="Go to the oldest generation">Top</button></div>
    <div class="pill"><span>down</span><button id="pu" aria-label="Fewer descendant generations">−</button><b id="pv">2</b><button id="pd" aria-label="More descendant generations">+</button></div>
@@ -297,7 +297,7 @@ dialog p{color:var(--mute);margin:0 0 14px}
 <script src="lib/supabase.js"></script>
 <script src="art.js?v=43"></script>
 <script src="world.js?v=43"></script>
-<script src="nav.js?v=38"></script>
-<script src="app.js?v=43"></script>
+<script src="nav.js?v=44"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>
