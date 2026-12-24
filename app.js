@@ -133,7 +133,8 @@ let scene = 2, place = null; // which generation's scenery is showing, and on a 
 let drawn = 0;
 // Cards on their way out would take their new selves with them, so a redraw that comes quickly after another starts clean.
 const clean = () => d3.selectAll('#FamilyChart .cards_view .card_cont, #FamilyChart .links_view path').interrupt().remove();
-function upd(o) { if (performance.now() - drawn < 1000) clean(); drawn = performance.now(); chart.updateTree(o); markEx(); Nav.tree(chart); setTimeout(markEx, 50); setTimeout(() => { markEx(); Nav.tree(chart); }, 900); }
+// Only the opening brings cards in one generation at a time: from 84 generations up, that takes half a minute.
+function upd(o) { o = { initial: false, ...o }; if (performance.now() - drawn < 1000) clean(); drawn = performance.now(); chart.updateTree(o); markEx(); Nav.tree(chart); setTimeout(markEx, 50); setTimeout(() => { markEx(); Nav.tree(chart); }, 900); }
 function buildTree(main) {
   const g = gender(); G = g;
   VIEW = (me?.person_id && P[me.person_id]) ? me.person_id : (P[JASON] ? JASON : null); upCache = null; relCache = {};
