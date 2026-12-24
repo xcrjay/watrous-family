@@ -12,7 +12,8 @@ let me = null; // {email, name, role} when signed in as a family member
 let user = null; // supabase auth user
 const yrs = p => (p?.info || [])[0] || '';
 const unproven = p => ({ disputed: 'Disputed link', legendary: 'Legend, not a proven link', biblical: 'Biblical tradition, not a proven link' })[/\((\w+)\)$/.exec(p.rel || '')?.[1]] || 'Probable link';   // what the dashed border means on this card
-const maker = p => /^Creator\b/.test(p?.rel || '');   // God, above Adam and Eve: the same to everyone, with no second parent beside Him
+const maker = p => /^Creator\b/.test(p?.rel || '');   // God, above Adam and Eve and beside Mary: the same to everyone, with no empty second-parent card
+const beyond = (k, id) => k !== id && maker(P[k]);   // kinship is counted through people: God is Adam's maker and Jesus's father, which would make every path a two-step one
 const viaSpouse = id => vis(P[id].par).some(x => maker(P[x])) && vis(P[id].sp).some(s => s < id && vis(P[s].par).some(x => maker(P[x])));   // Eve: the tree reaches God once, through Adam, and markEx draws her line
 const first = p => p.name.replace(/^(Rev\.|Lt\. Col\.|Lt\.|Capt\.|Col\.|Dr\.|Sgt\.|Gen\.|Deacon|Ensign|Elder|Sir)\s+/, '').split(' ')[0];
 const when = t => new Date(t).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
@@ -58,7 +59,7 @@ function upsVia(id) { // ancestor -> [generations up, the child below it on the 
 function connection(id) { // {ca, caSp, left:[...down to viewer], right:[...down to id]}
   const start = VIEW || HOME; if (!start || !P[id] || id === start) return null;
   const a = upsVia(start), b = upsVia(id); let best = null;
-  for (const k in b) if (k in a) { const s = a[k][0] + b[k][0]; if (!best || s < best[0]) best = [s, k]; }
+  for (const k in b) if (k in a && !beyond(k, id)) { const s = a[k][0] + b[k][0]; if (!best || s < best[0]) best = [s, k]; }
   if (!best) return null;
   const ca = best[1], chain = (m, x) => { const out = []; let c = m[x][1]; while (c) { out.push(c); c = m[c][1]; } return out; };
   const left = chain(a, ca), right = chain(b, ca);
@@ -69,7 +70,7 @@ function connection(id) { // {ca, caSp, left:[...down to viewer], right:[...down
 function blood(id) {
   if (!upCache) upCache = ups(VIEW);
   const a = upCache, b = ups(id); let best = null;
-  for (const k in b) if (k in a) { const s = a[k] + b[k]; if (!best || s < best[0]) best = [s, a[k], b[k]]; }
+  for (const k in b) if (k in a && !beyond(k, id)) { const s = a[k] + b[k]; if (!best || s < best[0]) best = [s, a[k], b[k]]; }
   if (!best) return null;
   const [, d1, d2] = best;
   if (d1 === 0 && d2 === 0) return 'You';
@@ -575,7 +576,7 @@ $('#browseBtn').onclick = () => browse ? show(sel) : lists('all');
 // how many generations we have above someone
 function topOf(id) {
   let row = [id], seen = new Set(row), g = 0;
-  for (;;) { row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); if (!row.length) return g; row.forEach(x => seen.add(x)); g++; }
+  for (;;) { row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); if (!row.length) return g; row.forEach(x => maker(P[x]) || seen.add(x)); g++; }
 }
 // Show the whole tree while its cards can still be read. Past that, frame the oldest people on show instead.
 function frameTree() {
@@ -624,7 +625,7 @@ function yearsUp(id) {
   for (let g = 0; row.length; g++) {
     const ys = row.map(x => yearIn(P[x])).filter(Boolean).sort((a, b) => a - b);
     out[g] = ys.length ? oldest = Math.min(oldest, ys[ys.length >> 1]) : null; era0[g] = row.map(x => eraIn(P[x])).find(Boolean) || '';       // each row back is never later than the one before it
-    row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); row.forEach(x => seen.add(x));
+    row = [...new Set(row.flatMap(x => vis(P[x].par)))].filter(x => !seen.has(x)); row.forEach(x => maker(P[x]) || seen.add(x));   // God may be beside Mary and above Adam as well
   }
   return out;
 }
